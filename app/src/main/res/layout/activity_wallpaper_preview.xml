@@ -10,77 +10,87 @@
     android:background="@color/background"
     tools:context=".WallpaperPreviewActivity">
 
-    <com.sky.wallapp.CropImageView
-        android:id="@+id/crop_view"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:contentDescription="@string/wallpaper_image_desc" />
-
-    <!-- Lock screen stand-in: date and a large clock, top centre -->
-    <LinearLayout
-        android:id="@+id/lock_overlay"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top"
-        android:gravity="center_horizontal"
-        android:importantForAccessibility="noHideDescendants"
-        android:orientation="vertical"
-        android:paddingTop="88dp">
-
-        <TextClock
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:format12Hour="EEE, MMM d"
-            android:format24Hour="EEE, MMM d"
-            android:shadowColor="@color/previewOverlayShadow"
-            android:shadowRadius="6"
-            android:textColor="@color/previewOverlayText"
-            android:textSize="18sp" />
-
-        <TextClock
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-light"
-            android:format12Hour="h:mm"
-            android:format24Hour="H:mm"
-            android:includeFontPadding="false"
-            android:shadowColor="@color/previewOverlayShadow"
-            android:shadowRadius="8"
-            android:textColor="@color/previewOverlayText"
-            android:textSize="96sp" />
-
-    </LinearLayout>
-
-    <!-- Home screen stand-in: date top-left, a row of apps, the dock and a search bar -->
+    <!-- Screen-shaped frame (sized by WallpaperPreviewActivity): the whole window on a portrait
+         phone, a centred screen-shaped rectangle in landscape, split screen or on a tablet -->
     <FrameLayout
-        android:id="@+id/home_overlay"
+        android:id="@+id/frame"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:importantForAccessibility="noHideDescendants"
-        android:visibility="gone">
+        android:layout_gravity="center">
 
-        <TextClock
-            android:id="@+id/home_date"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="28dp"
-            android:layout_marginTop="64dp"
-            android:format12Hour="EEEE, MMM d"
-            android:format24Hour="EEEE, MMM d"
-            android:shadowColor="@color/previewOverlayShadow"
-            android:shadowRadius="6"
-            android:textColor="@color/previewOverlayText"
-            android:textSize="22sp" />
+        <com.sky.wallapp.CropImageView
+            android:id="@+id/crop_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/wallpaper_image_desc" />
 
-        <!-- Filled with generic icons by WallpaperPreviewActivity -->
+        <!-- Lock screen stand-in: date and a large clock, top centre -->
         <LinearLayout
-            android:id="@+id/home_dock"
+            android:id="@+id/lock_overlay"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom"
+            android:layout_gravity="top"
+            android:gravity="center_horizontal"
+            android:importantForAccessibility="noHideDescendants"
             android:orientation="vertical"
-            android:paddingHorizontal="20dp"
-            android:paddingBottom="16dp" />
+            android:paddingTop="88dp">
+
+            <TextClock
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:format12Hour="EEE, MMM d"
+                android:format24Hour="EEE, MMM d"
+                android:shadowColor="@color/previewOverlayShadow"
+                android:shadowRadius="6"
+                android:textColor="@color/previewOverlayText"
+                android:textSize="18sp" />
+
+            <TextClock
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-light"
+                android:format12Hour="h:mm"
+                android:format24Hour="H:mm"
+                android:includeFontPadding="false"
+                android:shadowColor="@color/previewOverlayShadow"
+                android:shadowRadius="8"
+                android:textColor="@color/previewOverlayText"
+                android:textSize="96sp" />
+
+        </LinearLayout>
+
+        <!-- Home screen stand-in: date top-left, a row of apps, the dock and a search bar -->
+        <FrameLayout
+            android:id="@+id/home_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="noHideDescendants"
+            android:visibility="gone">
+
+            <TextClock
+                android:id="@+id/home_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="28dp"
+                android:layout_marginTop="64dp"
+                android:format12Hour="EEEE, MMM d"
+                android:format24Hour="EEEE, MMM d"
+                android:shadowColor="@color/previewOverlayShadow"
+                android:shadowRadius="6"
+                android:textColor="@color/previewOverlayText"
+                android:textSize="22sp" />
+
+            <!-- Filled with generic icons by WallpaperPreviewActivity -->
+            <LinearLayout
+                android:id="@+id/home_dock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom"
+                android:orientation="vertical"
+                android:paddingHorizontal="20dp"
+                android:paddingBottom="16dp" />
+
+        </FrameLayout>
 
     </FrameLayout>
 

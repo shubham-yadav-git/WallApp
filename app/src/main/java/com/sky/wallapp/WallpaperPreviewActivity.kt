@@ -63,6 +63,7 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         mode = savedInstanceState?.getString(STATE_MODE)?.let { runCatching { Mode.valueOf(it) }.getOrNull() }
             ?: savedMode()
         applyInsets()
+        fitFrameToScreenShape()
         buildHomeDock()
         setupControls()
         loadSource()
@@ -92,6 +93,20 @@ class WallpaperPreviewActivity : AppCompatActivity() {
             insets
         }
         ViewCompat.requestApplyInsets(binding.root)
+    }
+
+    /** Keeps the framing area the screen's shape, so a crop made in any window isn't stretched. */
+    private fun fitFrameToScreenShape() {
+        binding.root.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            val (screenW, screenH) = screenSize()
+            val (w, h) = CropMath.screenShapedFrame(right - left, bottom - top, screenW, screenH)
+            val params = binding.frame.layoutParams
+            if (params.width != w || params.height != h) {
+                params.width = w
+                params.height = h
+                binding.frame.post { binding.frame.layoutParams = params }
+            }
+        }
     }
 
     /** A row of apps above a dock and a search bar: generic frosted circles, no real apps. */

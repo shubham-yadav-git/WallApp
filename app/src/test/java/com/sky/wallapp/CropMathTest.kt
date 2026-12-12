@@ -62,4 +62,29 @@ class CropMathTest {
             assertTrue(crop.width >= 0f && crop.height >= 0f)
         }
     }
+
+    @Test
+    fun fullScreenWindowFramesTheWholeWindow() {
+        assertEquals(viewW to viewH, CropMath.screenShapedFrame(viewW, viewH, viewW, viewH))
+    }
+
+    @Test
+    fun landscapeWindowGetsAPortraitFrameOfTheScreensShape() {
+        val (w, h) = CropMath.screenShapedFrame(2400, 1080, viewW, viewH)
+        assertEquals(1080, h)
+        assertEquals(viewW.toFloat() / viewH, w.toFloat() / h, 0.002f)
+        assertTrue(w <= 2400)
+    }
+
+    @Test
+    fun cropFromAScreenShapedFrameKeepsTheScreensShape() {
+        // Split screen: a short, wide window
+        val (fw, fh) = CropMath.screenShapedFrame(1080, 1100, viewW, viewH)
+        val (bw, bh) = 3000 to 2000
+        val scale = CropMath.coverScale(fw, fh, bw, bh)
+        val tx = CropMath.clampOffset((fw - bw * scale) / 2f, bw * scale, fw.toFloat())
+        val ty = CropMath.clampOffset(0f, bh * scale, fh.toFloat())
+        val crop = CropMath.visibleCrop(scale, tx, ty, fw, fh, bw, bh)
+        assertEquals(viewW.toFloat() / viewH, crop.width / crop.height, 0.005f)
+    }
 }

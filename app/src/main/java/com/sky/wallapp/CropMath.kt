@@ -1,6 +1,8 @@
 package com.sky.wallapp
 
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Pan/zoom maths for the wallpaper preview ([CropImageView]): the image is drawn at `scale`,
@@ -21,6 +23,16 @@ object CropMath {
     /** Smallest scale at which a [bitmapW]×[bitmapH] image fills the whole viewport. */
     fun coverScale(viewW: Int, viewH: Int, bitmapW: Int, bitmapH: Int): Float =
         max(viewW.toFloat() / bitmapW.coerceAtLeast(1), viewH.toFloat() / bitmapH.coerceAtLeast(1))
+
+    /**
+     * The largest [screenW]:[screenH]-shaped frame that fits a [windowW]×[windowH] window, so
+     * what is framed in landscape, split screen or on a tablet keeps the screen's shape.
+     */
+    fun screenShapedFrame(windowW: Int, windowH: Int, screenW: Int, screenH: Int): Pair<Int, Int> {
+        if (windowW <= 0 || windowH <= 0 || screenW <= 0 || screenH <= 0) return windowW to windowH
+        val scale = min(windowW.toFloat() / screenW, windowH.toFloat() / screenH)
+        return (screenW * scale).roundToInt().coerceAtMost(windowW) to (screenH * scale).roundToInt().coerceAtMost(windowH)
+    }
 
     fun clampScale(scale: Float, cover: Float): Float = scale.coerceIn(cover, cover * MAX_ZOOM)
 
