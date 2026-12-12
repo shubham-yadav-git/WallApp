@@ -137,6 +137,20 @@ object WallpaperRepository {
         }
     }
 
+    /**
+     * Every known wallpaper: the live state when loaded, else the cached feed.json (no network,
+     * no listeners). Usable without [start] (e.g. from the home-screen widget).
+     */
+    suspend fun records(context: Context): List<Wallpaper> {
+        _state.value.records.takeIf { it.isNotEmpty() }?.let { return it }
+        val cached = snapshot ?: withContext(Dispatchers.IO) { readCache(context.applicationContext) } ?: return emptyList()
+        return cached.categories.flatMap { (path, name) ->
+            cached.items[path].orEmpty().map { row ->
+                FeedSnapshot.toWallpaper(row, path, name, cached.popular[path]?.get(row.id) ?: 0)
+            }
+        }
+    }
+
     // ── Categories ──────────────────────────────────────────────────────────────
 
     private fun listenCategories() {

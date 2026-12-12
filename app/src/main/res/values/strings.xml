@@ -242,4 +242,14 @@
     <string name="preview_target_lock">Lock</string>
     <string name="preview_target_both">Both</string>
     <string name="preview_load_failed">Couldn’t load this wallpaper. Please try again.</string>
+
+    <!-- Wallpaper of the Day (Home hero and widget) -->
+    <string name="wallpaper_of_the_day">Wallpaper of the day</string>
+    <string name="wallpaper_of_the_day_desc">Wallpaper of the day: %1$s</string>
+    <string name="daily_widget_name">Wallpaper of the day</string>
+    <string name="daily_widget_description">Today’s wallpaper on your home screen; tap to open it or set it in one tap</string>
+    <string name="daily_widget_set">Set</string>
+    <string name="daily_widget_set_desc">Set as home screen wallpaper</string>
+    <string name="daily_widget_empty">Open WallApp to load today’s wallpaper</string>
+    <string name="daily_widget_setting">Setting today’s wallpaper…</string>
 </resources>

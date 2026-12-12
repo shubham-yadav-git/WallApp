@@ -26,6 +26,7 @@ import com.google.android.material.chip.ChipGroup
 sealed class FeedRow(val id: String) {
     data class Heading(val title: String, val count: String?) : FeedRow("heading")
     data class SizeFilterBar(val filters: SizeFilters.Filters) : FeedRow("size-filters")
+    data class Daily(val image: Wallpaper) : FeedRow("daily")
     data class Recent(val items: List<Wallpaper>, val showSeeAll: Boolean) : FeedRow("recent")
     data class Empty(
         val title: String?,
@@ -50,6 +51,7 @@ enum class SavedTab { FAVORITES, COLLECTIONS, RECENT }
 interface FeedListener {
     fun onPinClick(row: FeedRow.Pin) {}
     fun onPinLongClick(row: FeedRow.Pin) {}
+    fun onDailyClick(image: Wallpaper) {}
     fun onRecentClick(items: List<Wallpaper>, index: Int) {}
     fun onRecentSeeAll() {}
     fun onRecentClear() {}
@@ -69,6 +71,7 @@ class FeedAdapter(private val listener: FeedListener) : ListAdapter<FeedRow, Rec
     override fun getItemViewType(position: Int): Int = when (getItem(position)) {
         is FeedRow.Heading -> TYPE_HEADING
         is FeedRow.SizeFilterBar -> TYPE_SIZE_FILTERS
+        is FeedRow.Daily -> TYPE_DAILY
         is FeedRow.Recent -> TYPE_RECENT
         is FeedRow.Empty -> TYPE_EMPTY
         FeedRow.Loading -> TYPE_LOADING
@@ -89,6 +92,7 @@ class FeedAdapter(private val listener: FeedListener) : ListAdapter<FeedRow, Rec
             TYPE_COLLECTION -> CollectionHolder(inflate(R.layout.item_collection_card))
             TYPE_HEADING -> HeadingHolder(inflate(R.layout.item_feed_heading))
             TYPE_SIZE_FILTERS -> SizeFiltersHolder(inflate(R.layout.item_size_filters))
+            TYPE_DAILY -> DailyHolder(inflate(R.layout.item_daily_hero))
             TYPE_RECENT -> RecentHolder(inflate(R.layout.item_recent_strip))
             TYPE_EMPTY -> EmptyHolder(inflate(R.layout.item_feed_empty))
             TYPE_SYNC -> SyncHolder(inflate(R.layout.item_sync_banner))
@@ -115,6 +119,7 @@ class FeedAdapter(private val listener: FeedListener) : ListAdapter<FeedRow, Rec
             is FeedRow.CollectionCard -> (holder as CollectionHolder).bind(row)
             is FeedRow.Heading -> (holder as HeadingHolder).bind(row)
             is FeedRow.SizeFilterBar -> (holder as SizeFiltersHolder).bind(row)
+            is FeedRow.Daily -> (holder as DailyHolder).bind(row)
             is FeedRow.Recent -> (holder as RecentHolder).bind(row)
             is FeedRow.Empty -> (holder as EmptyHolder).bind(row)
             is FeedRow.SyncBanner -> (holder as SyncHolder).bind(row)
@@ -303,6 +308,18 @@ class FeedAdapter(private val listener: FeedListener) : ListAdapter<FeedRow, Rec
         }
     }
 
+    private inner class DailyHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val card: View = view.findViewById(R.id.daily_card)
+        private val image: ImageView = view.findViewById(R.id.daily_image)
+        private val title: TextView = view.findViewById(R.id.daily_title)
+        fun bind(row: FeedRow.Daily) {
+            title.text = row.image.displayTitle
+            card.contentDescription = itemView.context.getString(R.string.wallpaper_of_the_day_desc, row.image.displayTitle)
+            card.setOnClickListener { listener.onDailyClick(row.image) }
+            Glide.with(image).load(ImageUrls.largeUrl(row.image)).centerCrop().into(image)
+        }
+    }
+
     private inner class RecentHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val seeAll: View = view.findViewById(R.id.recent_see_all)
         private val list: RecyclerView = view.findViewById(R.id.recent_list)
@@ -364,6 +381,7 @@ class FeedAdapter(private val listener: FeedListener) : ListAdapter<FeedRow, Rec
         private const val TYPE_TABS = 8
         private const val TYPE_SUB = 9
         private const val TYPE_SIZE_FILTERS = 10
+        private const val TYPE_DAILY = 11
 
         private val DIFF = object : DiffUtil.ItemCallback<FeedRow>() {
             override fun areItemsTheSame(oldItem: FeedRow, newItem: FeedRow) = oldItem.id == newItem.id

@@ -76,6 +76,18 @@
             android:exported="false"
             android:parentActivityName=".MainActivity" />
 
+        <receiver
+            android:name="com.sky.wallapp.DailyWallpaperWidget"
+            android:exported="false"
+            android:label="@string/daily_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/daily_wallpaper_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
