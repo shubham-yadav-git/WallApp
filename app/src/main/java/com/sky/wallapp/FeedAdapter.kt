@@ -1,10 +1,14 @@
 package com.sky.wallapp
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.Context
+import android.os.Build
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
@@ -90,7 +94,7 @@ class FeedAdapter(private val listener: FeedListener) : ListAdapter<FeedRow, Rec
             TYPE_SYNC -> SyncHolder(inflate(R.layout.item_sync_banner))
             TYPE_TABS -> TabsHolder(inflate(R.layout.item_saved_tabs))
             TYPE_SUB -> SubActionHolder(inflate(R.layout.item_sub_action))
-            else -> object : RecyclerView.ViewHolder(inflate(R.layout.item_feed_loading)) {}
+            else -> LoadingHolder(inflate(R.layout.item_feed_loading))
         }
         val spansOneColumn = viewType == TYPE_PIN || viewType == TYPE_AD || viewType == TYPE_COLLECTION
         holder.itemView.layoutParams = StaggeredGridLayoutManager.LayoutParams(holder.itemView.layoutParams).apply {
@@ -120,7 +124,54 @@ class FeedAdapter(private val listener: FeedListener) : ListAdapter<FeedRow, Rec
         }
     }
 
+    override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
+        (holder as? LoadingHolder)?.startPulse()
+    }
+
+    override fun onViewDetachedFromWindow(holder: RecyclerView.ViewHolder) {
+        (holder as? LoadingHolder)?.stopPulse()
+    }
+
     // ── Holders ─────────────────────────────────────────────────────────────────
+
+    /** Skeleton masonry: one column of placeholder tiles per grid span, pulsing while attached. */
+    private class LoadingHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val pulse = ObjectAnimator.ofFloat(view, View.ALPHA, 1f, 0.45f).apply {
+            duration = 750
+            repeatMode = ValueAnimator.REVERSE
+            repeatCount = ValueAnimator.INFINITE
+        }
+
+        init {
+            val columns = view as LinearLayout
+            val context = view.context
+            val density = context.resources.displayMetrics.density
+            val gutter = context.resources.getDimensionPixelSize(R.dimen.pin_gutter)
+            repeat(spanCount(context)) { column ->
+                val tiles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+                repeat(SKELETON_ROWS) { row ->
+                    val height = SKELETON_HEIGHTS_DP[(column + row * 2) % SKELETON_HEIGHTS_DP.size]
+                    tiles.addView(View(context).apply {
+                        setBackgroundResource(R.drawable.skeleton_tile)
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (height * density).toInt()).apply {
+                        setMargins(gutter, gutter, gutter, gutter)
+                    })
+                }
+                columns.addView(tiles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }
+        }
+
+        fun startPulse() {
+            // Stay still when the user turned animations off (API 26+ can tell)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled()) pulse.start()
+        }
+
+        fun stopPulse() {
+            pulse.cancel()
+            itemView.alpha = 1f
+        }
+    }
 
     private class HeadingHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val title: TextView = view.findViewById(R.id.heading_title)
@@ -320,6 +371,9 @@ class FeedAdapter(private val listener: FeedListener) : ListAdapter<FeedRow, Rec
         }
 
         /** Columns like the website: 2 on phones, 3 from 600dp, 4 from 840dp. */
+        private const val SKELETON_ROWS = 3
+        private val SKELETON_HEIGHTS_DP = intArrayOf(240, 190, 170, 250, 260, 210)
+
         fun spanCount(context: Context): Int {
             val width = context.resources.configuration.screenWidthDp
             return when {

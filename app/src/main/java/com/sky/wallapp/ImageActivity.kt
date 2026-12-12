@@ -132,6 +132,7 @@ class ImageActivity : AppCompatActivity(), FeedListener {
         binding.moreRecycler.itemAnimator = null
 
         applySystemBarInsets()
+        setupTopScrim()
         setupGestures()
         setupActions()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -803,6 +804,20 @@ class ImageActivity : AppCompatActivity(), FeedListener {
             insets
         }
         ViewCompat.requestApplyInsets(binding.root)
+    }
+
+    /**
+     * Fades the top bar's backdrop in as the info panel scrolls up under it, so the title never
+     * collides with the back button and counter. Clear while the image is on screen.
+     */
+    private fun setupTopScrim() {
+        val scrim = binding.topBar.background.mutate()
+        scrim.alpha = 0
+        binding.detailScroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            val start = binding.mediaCard.bottom - binding.topBar.height
+            val fade = binding.topBar.height.coerceAtLeast(1)
+            scrim.alpha = ((scrollY - start) * 255 / fade).coerceIn(0, 255)
+        }
     }
 
     private fun snackbar(message: String, action: String? = null, onAction: (() -> Unit)? = null) {
