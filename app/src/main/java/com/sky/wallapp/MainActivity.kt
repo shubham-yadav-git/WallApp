@@ -3,6 +3,7 @@ package com.sky.wallapp
 import android.content.Intent
 import android.content.IntentSender
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -56,6 +57,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
+import java.time.LocalDate
 
 /**
  * Home (masonry feed with search and category chips), Saved (favourites, collections, recently
@@ -106,6 +108,8 @@ class MainActivity : AppCompatActivity(), FeedListener {
 
     // Paged pins of the current screen: revealed 30 at a time once their shapes are known
     private var pinListKey = ""
+    /** Wallpaper of the Day for (records, date): the pick scans every record, so only redone when either changes. */
+    private var dailyPick: Triple<List<Wallpaper>, LocalDate, Wallpaper?>? = null
     private var pinList: List<Wallpaper> = emptyList()
     private var revealed = 0
     private var measuring = false
@@ -181,6 +185,8 @@ class MainActivity : AppCompatActivity(), FeedListener {
         pendingNotificationPermission =
             savedInstanceState?.getBoolean(STATE_PENDING_NOTIFICATION_PERMISSION) ?: false
         enableEdgeToEdge()
+        // The bottom bar's own surface fills the navigation bar area, so no contrast scrim on top of it
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
@@ -235,6 +241,11 @@ class MainActivity : AppCompatActivity(), FeedListener {
             currentTab = Tab.HOME
             pendingPin = key
         }
+        widgetWallpaperKey(intent)?.let { key ->
+            currentTab = Tab.HOME
+            pendingPin = key
+            analyticsTracker.logEvent("widget_open", mapOf("wallpaper_key" to key))
+        }
 
         val restoredTab = savedInstanceState?.getString(STATE_TAB)
             ?.let { name -> Tab.entries.firstOrNull { it.name == name } }
@@ -247,6 +258,15 @@ class MainActivity : AppCompatActivity(), FeedListener {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        widgetWallpaperKey(intent)?.let { key ->
+            setIntent(intent)
+            currentTab = Tab.HOME
+            pendingPin = key
+            analyticsTracker.logEvent("widget_open", mapOf("wallpaper_key" to key))
+            binding.bottomNav.selectedItemId = R.id.nav_home
+            openPendingPin()
+            return
+        }
         notificationWallpaperKey(intent)?.let { key ->
             setIntent(intent)
             currentTab = Tab.HOME
@@ -502,7 +522,13 @@ class MainActivity : AppCompatActivity(), FeedListener {
                 } else {
                     null
                 }
-                adapter.submitList(homeRows(feed)) { afterSubmit(scrollToTop) }
+                val wasAtTop = !binding.feedRecycler.canScrollVertically(-1)
+                val hadDaily = adapter.currentList.firstOrNull() is FeedRow.Daily
+                val rows = homeRows(feed)
+                // The hero is inserted above what's on screen once the feed arrives; RecyclerView keeps
+                // its anchor, so without this it would start scrolled just out of view.
+                val dailyArrived = !hadDaily && rows.firstOrNull() is FeedRow.Daily && wasAtTop
+                adapter.submitList(rows) { afterSubmit(scrollToTop || dailyArrived) }
             }
             Tab.SAVED -> adapter.submitList(savedRows()) { afterSubmit(scrollToTop) }
             Tab.YOU -> renderProfile()
@@ -572,12 +598,23 @@ class MainActivity : AppCompatActivity(), FeedListener {
         }
     }
 
+    private fun wallpaperOfTheDay(): Wallpaper? {
+        val records = repo.records
+        val today = LocalDate.now()
+        dailyPick?.let { (forRecords, forDate, pick) -> if (forRecords === records && forDate == today) return pick }
+        return WallpaperOfTheDay.pick(records, today).also {
+            dailyPick = Triple(records, today, it)
+            DailyWidgetWorker.refreshIfStale(this, it?.key)
+        }
+    }
+
     private fun recentItems(): List<Wallpaper> = saved.recent.mapNotNull { repo.byKey[it.key] }
 
     private fun homeRows(feed: List<Wallpaper>?): List<FeedRow> = buildList {
         val ready = isFeedReady()
 
         if (activeCategory == ALL && query.isEmpty()) {
+            wallpaperOfTheDay()?.let { add(FeedRow.Daily(it)) }
             val recent = recentItems()
             if (recent.size >= 2) add(FeedRow.Recent(recent.take(RECENT_STRIP_MAX), showSeeAll = true))
         }
@@ -721,6 +758,8 @@ class MainActivity : AppCompatActivity(), FeedListener {
         binding.feedRecycler.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         toggleSave(row.image)
     }
+
+    override fun onDailyClick(image: Wallpaper) = openPin(image, listOf(image), "daily")
 
     override fun onRecentClick(items: List<Wallpaper>, index: Int) = openPin(items[index], items, "recent")
 
@@ -1073,6 +1112,13 @@ class MainActivity : AppCompatActivity(), FeedListener {
             }
     }
 
+    /** Key of the wallpaper the home-screen widget was tapped on (consumed once). */
+    private fun widgetWallpaperKey(intent: Intent?): String? {
+        val key = intent?.getStringExtra(EXTRA_WIDGET_WALLPAPER_KEY) ?: return null
+        intent.removeExtra(EXTRA_WIDGET_WALLPAPER_KEY)
+        return key
+    }
+
     private fun notificationWallpaperKey(intent: Intent?): String? {
         return FcmWallpaperTarget.key(
             intent?.getStringExtra(WallAppMessagingService.EXTRA_WALLPAPER_KEY),
@@ -1263,6 +1309,8 @@ class MainActivity : AppCompatActivity(), FeedListener {
     }
 
     companion object {
+        /** Set by [DailyWallpaperWidget]: open this wallpaper's close-up. */
+        const val EXTRA_WIDGET_WALLPAPER_KEY = "widget_wallpaper_key"
         private const val ALL = "All"
         private const val POPULAR = "popular"
         private const val WEB_HOST = "wallapp.shubhamy.in"

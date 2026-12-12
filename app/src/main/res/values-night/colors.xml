@@ -52,4 +52,18 @@
     <color name="glassFill">#14FFFFFF</color>
     <color name="glassFillPressed">#24FFFFFF</color>
     <color name="glassBorder">#14FFFFFF</color>
+
+    <!-- Wallpaper preview: stand-in system UI drawn over the wallpaper (same in both themes,
+         like the real lock and home screens) -->
+    <color name="previewOverlayText">#FFFFFF</color>
+    <color name="previewOverlayShadow">#66000000</color>
+    <color name="previewIconFill">#40FFFFFF</color>
+    <color name="previewIconStroke">#59FFFFFF</color>
+
+    <!-- Wallpaper of the Day hero/widget: white label over a dark scrim on the image (both themes) -->
+    <color name="heroScrim">#B3000000</color>
+    <color name="heroScrimMid">#40000000</color>
+    <color name="heroText">#FFFFFF</color>
+    <color name="heroTextMuted">#D9FFFFFF</color>
+    <color name="widgetPill">#59000000</color>
 </resources>

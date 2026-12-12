@@ -384,7 +384,9 @@
         android:layout_height="wrap_content"
         android:layout_gravity="top"
         android:paddingHorizontal="12dp"
-        android:paddingTop="12dp">
+        android:paddingTop="12dp"
+        android:paddingBottom="20dp"
+        android:background="@drawable/top_scrim">
 
         <ImageButton
             android:id="@+id/btn_back"

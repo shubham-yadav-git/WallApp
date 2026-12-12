@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stand-in pin while the feed loads: the pin placeholder colour at the pin's corner radius -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/pinPlaceholder" />
+    <corners android:radius="@dimen/pin_corner_radius" />
+</shape>

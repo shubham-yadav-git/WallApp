@@ -3,6 +3,8 @@
     <dimen name="feed_side_padding">4dp</dimen>
     <dimen name="pin_gutter">4dp</dimen>
     <dimen name="pin_corner_radius">16dp</dimen>
+    <dimen name="daily_hero_height">220dp</dimen>
+    <dimen name="widget_radius">16dp</dimen>
 
     <!-- Screen chrome -->
     <dimen name="screen_side_padding">16dp</dimen>

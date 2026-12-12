@@ -1,0 +1,4 @@
+<resources>
+    <!-- Home-screen widget corners follow the launcher's -->
+    <dimen name="widget_radius">@android:dimen/system_app_widget_background_radius</dimen>
+</resources>
