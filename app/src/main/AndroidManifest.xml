@@ -67,6 +67,11 @@
             android:parentActivityName=".MainActivity" />
 
         <activity
+            android:name="com.sky.wallapp.WallpaperPreviewActivity"
+            android:exported="false"
+            android:parentActivityName=".ImageActivity" />
+
+        <activity
             android:name="com.sky.wallapp.PrivacyPolicyActivity"
             android:exported="false"
             android:parentActivityName=".MainActivity" />

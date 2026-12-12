@@ -24,10 +24,10 @@ import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.RadioButton
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -47,11 +47,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.GlideException
-import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.play.core.review.ReviewManager
 import com.google.android.play.core.review.ReviewManagerFactory
@@ -98,6 +95,11 @@ class ImageActivity : AppCompatActivity(), FeedListener {
     private var ambientFading = false
     private var ambientPending: Bitmap? = null
     private val relatedRunnable = Runnable { loadRelated() }
+
+    /** The preview finishes with RESULT_OK once a wallpaper was set. */
+    private val setWallpaperLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) onPositiveAction()
+    }
 
     /** System animations off ("Remove animations"): no crossfade, solid surfaces instead of glass. */
     private val reduceEffects by lazy {
@@ -475,7 +477,7 @@ class ImageActivity : AppCompatActivity(), FeedListener {
             val image = viewer?.image ?: return@setOnClickListener
             SaveToSheet.show(this, image, onToggleFavorite = { toggleSave(image) }, notify = { snackbar(it) })
         }
-        binding.btnWall.setOnClickListener { viewer?.image?.let(::openWallDialog) }
+        binding.btnWall.setOnClickListener { viewer?.image?.let(::openWallpaperPreview) }
         binding.categoryChip.setOnClickListener {
             val category = viewer?.image?.category ?: return@setOnClickListener
             setResult(RESULT_OK, Intent().putExtra(EXTRA_SELECT_CATEGORY, category))
@@ -576,83 +578,22 @@ class ImageActivity : AppCompatActivity(), FeedListener {
 
     // ── Set as wallpaper ────────────────────────────────────────────────────────
 
-    private fun openWallDialog(image: Wallpaper) {
-        val dialogView = layoutInflater.inflate(R.layout.dialog_set_wallpaper, null)
-        val dialog = MaterialAlertDialogBuilder(this).setView(dialogView).create()
-
-        val fixedModeRadio = dialogView.findViewById<RadioButton>(R.id.radio_wallpaper_fixed)
-        val scrollableModeRadio = dialogView.findViewById<RadioButton>(R.id.radio_wallpaper_scrollable)
-        when (WallpaperApplier.getSavedDisplayMode(this)) {
-            WallpaperApplier.DisplayMode.FIXED -> fixedModeRadio.isChecked = true
-            WallpaperApplier.DisplayMode.SCROLLABLE -> scrollableModeRadio.isChecked = true
-        }
-        fun mode() = if (scrollableModeRadio.isChecked) WallpaperApplier.DisplayMode.SCROLLABLE else WallpaperApplier.DisplayMode.FIXED
-
-        fun bind(buttonId: Int, flag: Int?, event: String, success: Int) {
-            dialogView.findViewById<MaterialButton>(buttonId).setOnClickListener {
-                applyWallpaper(image, flag, event, getString(success), mode())
-                dialog.dismiss()
-            }
-        }
-        bind(R.id.btn_wall_home, android.app.WallpaperManager.FLAG_SYSTEM, "set_wallpaper_home", R.string.wallpaper_home_success)
-        bind(R.id.btn_wall_lock, android.app.WallpaperManager.FLAG_LOCK, "set_wallpaper_lock", R.string.wallpaper_lock_success)
-        bind(R.id.btn_wall_both, null, "set_wallpaper_both", R.string.wallpaper_both_success)
-        dialogView.findViewById<MaterialButton>(R.id.btn_wall_cancel).setOnClickListener {
-            performActionHaptic()
-            dialog.dismiss()
-        }
-
-        dialog.setOnShowListener {
-            dialogView.alpha = 0f
-            dialogView.translationY = 24f
-            dialogView.animate().alpha(1f).translationY(0f).setDuration(180)
-                .setInterpolator(DecelerateInterpolator()).start()
-        }
-        dialog.show()
-    }
-
     /**
-     * Loads a screen-sized copy off the main thread, then applies it. Fixed wallpapers use the
-     * image cropped server-side to this device's screen ("This device"); scrolling ones need a
-     * wider image, so they start from the original.
+     * Opens the full-screen preview to frame and set [image]. Pexels images go in their original
+     * shape (not the feed's portrait crop) so the whole photo can be framed; the source is sized
+     * so the screen-filling crop still has some room to zoom (Cloudinary/Pexels resize server-side).
      */
-    private fun applyWallpaper(
-        image: Wallpaper,
-        targetFlag: Int?,
-        analyticsEvent: String,
-        successMessage: String,
-        displayMode: WallpaperApplier.DisplayMode
-    ) {
-        val device = DownloadSizes.deviceSize(this)
-        val url = (if (displayMode == WallpaperApplier.DisplayMode.FIXED && device != null && ImageUrls.canCrop(image)) {
-            ImageUrls.sizedDownloadUrl(image, device.width, device.height)
-        } else {
-            ImageUrls.originalUrl(image)
-        }) ?: return
-        Toast.makeText(this, getString(R.string.wallpaper_setting), Toast.LENGTH_SHORT).show()
+    private fun openWallpaperPreview(image: Wallpaper) {
+        val whole = ImageUrls.naturalVariant(image)
+        val original = ImageUrls.originalUrl(whole) ?: return
         val metrics = resources.displayMetrics
-        lifecycleScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val bitmap: Bitmap = Glide.with(applicationContext).asBitmap().load(url)
-                        .downsample(DownsampleStrategy.CENTER_OUTSIDE)
-                        .submit((metrics.widthPixels * 1.5f).toInt(), metrics.heightPixels)
-                        .get()
-                    WallpaperApplier.saveDisplayMode(applicationContext, displayMode)
-                    WallpaperApplier.applyBitmap(applicationContext, bitmap, targetFlag, displayMode)
-                }
-            }
-            if (result.isSuccess) {
-                performOutcomeHaptic(isSuccess = true)
-                Toast.makeText(this@ImageActivity, successMessage, Toast.LENGTH_SHORT).show()
-                analyticsTracker.logEvent(analyticsEvent, mapOf("item_id" to image.key))
-                onPositiveAction()
-            } else {
-                performOutcomeHaptic(isSuccess = false)
-                analyticsTracker.logEvent("set_wallpaper_failed", mapOf("error" to result.exceptionOrNull()?.message))
-                Toast.makeText(this@ImageActivity, R.string.set_wallpaper_failed, Toast.LENGTH_SHORT).show()
-            }
-        }
+        val screenW = minOf(metrics.widthPixels, metrics.heightPixels)
+        val screenH = maxOf(metrics.widthPixels, metrics.heightPixels)
+        val ratio = ImageUrls.knownRatio(whole)?.takeIf { it > 0 } ?: DEFAULT_RATIO
+        val width = (maxOf(screenW.toDouble(), screenH / ratio) * PREVIEW_HEADROOM).toInt().coerceAtMost(PREVIEW_MAX_WIDTH)
+        val url = if (ImageUrls.canCrop(whole)) ImageUrls.sizedUrl(original, width) else original
+        performActionHaptic()
+        setWallpaperLauncher.launch(WallpaperPreviewActivity.intent(this, url, image.key))
     }
 
     // ── Gestures ────────────────────────────────────────────────────────────────
@@ -892,6 +833,9 @@ class ImageActivity : AppCompatActivity(), FeedListener {
         private const val SWIPE_DISTANCE_THRESHOLD = 120
         private const val SWIPE_VELOCITY_THRESHOLD = 120
         private const val MEDIA_HEIGHT_FRACTION = 0.72f
+        private const val DEFAULT_RATIO = 1.5 // height / width when unknown
+        private const val PREVIEW_HEADROOM = 1.5
+        private const val PREVIEW_MAX_WIDTH = 4096
         private const val AMBIENT_FADE_MS = 450L
         private const val AMBIENT_TIMEOUT_MS = 10_000L
 

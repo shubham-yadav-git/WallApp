@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Set as wallpaper: the wallpaper framed exactly as the screen will show it (pinch/drag in
+     Fill screen), a stand-in lock or home screen over it, and the target buttons -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    tools:context=".WallpaperPreviewActivity">
+
+    <com.sky.wallapp.CropImageView
+        android:id="@+id/crop_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/wallpaper_image_desc" />
+
+    <!-- Lock screen stand-in: date and a large clock, top centre -->
+    <LinearLayout
+        android:id="@+id/lock_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:gravity="center_horizontal"
+        android:importantForAccessibility="noHideDescendants"
+        android:orientation="vertical"
+        android:paddingTop="88dp">
+
+        <TextClock
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:format12Hour="EEE, MMM d"
+            android:format24Hour="EEE, MMM d"
+            android:shadowColor="@color/previewOverlayShadow"
+            android:shadowRadius="6"
+            android:textColor="@color/previewOverlayText"
+            android:textSize="18sp" />
+
+        <TextClock
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-light"
+            android:format12Hour="h:mm"
+            android:format24Hour="H:mm"
+            android:includeFontPadding="false"
+            android:shadowColor="@color/previewOverlayShadow"
+            android:shadowRadius="8"
+            android:textColor="@color/previewOverlayText"
+            android:textSize="96sp" />
+
+    </LinearLayout>
+
+    <!-- Home screen stand-in: date top-left, a row of apps, the dock and a search bar -->
+    <FrameLayout
+        android:id="@+id/home_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="noHideDescendants"
+        android:visibility="gone">
+
+        <TextClock
+            android:id="@+id/home_date"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="28dp"
+            android:layout_marginTop="64dp"
+            android:format12Hour="EEEE, MMM d"
+            android:format24Hour="EEEE, MMM d"
+            android:shadowColor="@color/previewOverlayShadow"
+            android:shadowRadius="6"
+            android:textColor="@color/previewOverlayText"
+            android:textSize="22sp" />
+
+        <!-- Filled with generic icons by WallpaperPreviewActivity -->
+        <LinearLayout
+            android:id="@+id/home_dock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp"
+            android:paddingBottom="16dp" />
+
+    </FrameLayout>
+
+    <com.google.android.material.progressindicator.CircularProgressIndicator
+        android:id="@+id/progress"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:indeterminate="true"
+        app:indicatorColor="@color/onSurface" />
+
+    <!-- Controls: hidden together by a tap on the wallpaper -->
+    <FrameLayout
+        android:id="@+id/top_controls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="12dp">
+
+        <ImageButton
+            android:id="@+id/btn_back"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="@drawable/glass_circle"
+            android:contentDescription="@string/back"
+            android:src="@drawable/ic_arrow_back_24"
+            app:tint="@color/onSurface" />
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/screen_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal|top"
+            android:layout_marginTop="4dp"
+            app:chipSpacingHorizontal="6dp"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_lock"
+                style="@style/Widget.App.CategoryChip"
+                android:layout_width="wrap_content"
+                android:checked="true"
+                android:text="@string/preview_lock" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_home"
+                style="@style/Widget.App.CategoryChip"
+                android:layout_width="wrap_content"
+                android:text="@string/preview_home" />
+
+        </com.google.android.material.chip.ChipGroup>
+
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/bottom_controls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:layout_marginHorizontal="8dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/glass_panel"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="16dp">
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none">
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/mode_group"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:chipSpacingHorizontal="6dp"
+                app:selectionRequired="true"
+                app:singleLine="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_fill"
+                    style="@style/Widget.App.CategoryChip"
+                    android:layout_width="wrap_content"
+                    android:checked="true"
+                    android:text="@string/preview_mode_fill" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_fit"
+                    style="@style/Widget.App.CategoryChip"
+                    android:layout_width="wrap_content"
+                    android:text="@string/preview_mode_fit" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_scroll"
+                    style="@style/Widget.App.CategoryChip"
+                    android:layout_width="wrap_content"
+                    android:text="@string/preview_mode_scroll" />
+
+            </com.google.android.material.chip.ChipGroup>
+
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:text="@string/preview_hint_fill"
+            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+            android:textColor="@color/onSurfaceVariant" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/preview_set_on"
+            android:textAppearance="@style/TextAppearance.Material3.TitleSmall"
+            android:textColor="@color/onSurface" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_set_home"
+                style="@style/Widget.App.Pill.Soft"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:paddingHorizontal="8dp"
+                android:text="@string/preview_target_home"
+                app:icon="@drawable/ic_home_black_24dp"
+                app:iconGravity="textStart" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_set_lock"
+                style="@style/Widget.App.Pill.Soft"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:paddingHorizontal="8dp"
+                android:text="@string/preview_target_lock"
+                app:icon="@drawable/ic_lock_outline_24dp"
+                app:iconGravity="textStart" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_set_both"
+                style="@style/Widget.App.Pill.Accent"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:paddingHorizontal="8dp"
+                android:text="@string/preview_target_both"
+                app:icon="@drawable/ic_layers_24dp"
+                app:iconGravity="textStart" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</FrameLayout>

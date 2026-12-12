@@ -31,14 +31,6 @@
     <string name="sort_favorites_title">Sort favorites</string>
     <string name="sort_recent">Recent</string>
     <string name="sort_alphabetical">A-Z</string>
-    <string name="set_wallpaper">Set Wallpaper</string>
-    <string name="wallpaper_target_subtitle">Choose where you want to apply this wallpaper.</string>
-    <string name="wallpaper_display_mode_title">Wallpaper style</string>
-    <string name="wallpaper_display_mode_fixed">Fixed (recommended) — no horizontal scrolling</string>
-    <string name="wallpaper_display_mode_scrollable">Scrollable — allow launcher panning on home screen</string>
-    <string name="wallpaper_target_home">Home screen</string>
-    <string name="wallpaper_target_lock">Lock screen</string>
-    <string name="wallpaper_target_both">Home + Lock screen</string>
     <string name="wallpaper_setting">Setting wallpaper…</string>
     <string name="wallpaper_home_success">Home screen set successfully</string>
     <string name="wallpaper_lock_success">Lock screen set successfully</string>
@@ -236,4 +228,18 @@
     <string name="clear_size_filters">Clear size filters</string>
     <string name="no_wallpapers_match_filters">No wallpapers match these size filters.</string>
     <string name="original_size">Original %1$s</string>
+
+    <!-- Wallpaper preview (set as wallpaper) -->
+    <string name="preview_lock">Lock screen</string>
+    <string name="preview_home">Home screen</string>
+    <string name="preview_mode_fill">Fill screen</string>
+    <string name="preview_mode_fit">Fit whole image</string>
+    <string name="preview_mode_scroll">Scrolling</string>
+    <string name="preview_hint_fill">Pinch to zoom, drag to move · tap to see it without controls</string>
+    <string name="preview_hint_fixed">Tap the wallpaper to see it without controls</string>
+    <string name="preview_set_on">Set on</string>
+    <string name="preview_target_home">Home</string>
+    <string name="preview_target_lock">Lock</string>
+    <string name="preview_target_both">Both</string>
+    <string name="preview_load_failed">Couldn’t load this wallpaper. Please try again.</string>
 </resources>

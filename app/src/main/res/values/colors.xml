@@ -55,4 +55,11 @@
     <color name="glassFill">#0F000000</color>
     <color name="glassFillPressed">#1A000000</color>
     <color name="glassBorder">#99FFFFFF</color>
+
+    <!-- Wallpaper preview: stand-in system UI drawn over the wallpaper (same in both themes,
+         like the real lock and home screens) -->
+    <color name="previewOverlayText">#FFFFFF</color>
+    <color name="previewOverlayShadow">#66000000</color>
+    <color name="previewIconFill">#40FFFFFF</color>
+    <color name="previewIconStroke">#59FFFFFF</color>
 </resources>

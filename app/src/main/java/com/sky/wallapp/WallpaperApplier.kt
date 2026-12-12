@@ -50,6 +50,24 @@ object WallpaperApplier {
         }
     }
 
+    /**
+     * Sets a bitmap that is already exactly the screen (a crop from the preview), skipping the
+     * fit/compose step so it isn't letterboxed again when display metrics leave out a bar.
+     */
+    fun applyFitted(context: Context, bitmap: Bitmap, targetFlag: Int? = null) {
+        val wallpaperManager = WallpaperManager.getInstance(context)
+        runCatching { wallpaperManager.suggestDesiredDimensions(bitmap.width, bitmap.height) }
+        if (targetFlag != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            wallpaperManager.setBitmap(bitmap, null, true, targetFlag)
+        } else {
+            wallpaperManager.setBitmap(bitmap)
+        }
+    }
+
+    /** What [applyBitmap] would set for [displayMode], for the preview screen to show. */
+    fun preview(context: Context, sourceBitmap: Bitmap, displayMode: DisplayMode): Bitmap =
+        prepareBitmapForWallpaper(context, sourceBitmap, displayMode)
+
     fun getSavedDisplayMode(context: Context): DisplayMode {
         val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getString(KEY_DISPLAY_MODE, DisplayMode.FIXED.name)
