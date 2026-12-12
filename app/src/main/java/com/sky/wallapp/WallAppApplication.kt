@@ -23,6 +23,8 @@ class WallAppApplication : Application(), Configuration.Provider {
         SavedRepository.init(this)
         WallpaperRepository.prewarm(this)
         AutoWallpaperManager.ensureScheduledIfEnabled(this)
+        DailyNotification.createChannel(this)
+        DailyNotification.ensureScheduledIfEnabled(this)
     }
 
     private fun configureFirebasePersistenceOnce() {

@@ -80,6 +80,11 @@ class MainActivity : AppCompatActivity(), FeedListener {
     private var currentTab = Tab.HOME
     private var savedTab = SavedTab.FAVORITES
     private var activeCategory = ALL
+    /** Categories picked on the Home interests card (Interests); Home's All feed leans toward them. */
+    private var interests: Set<String> = emptySet()
+    /** Set when the Wallpaper of the Day is first opened: offer its morning notification on return. */
+    private var offerDailyNotification = false
+    private var pendingDailyPermission = false
     private var sizeFilters = SizeFilters.Filters()
     private var rawQuery = ""
     private var query = "" // debounced, trimmed, lowercase
@@ -100,7 +105,13 @@ class MainActivity : AppCompatActivity(), FeedListener {
     private var pendingNotificationPermission = false
 
     // Home feed list cache (filtering + sorting 10k+ records is only redone when inputs change)
-    private data class FeedInputs(val records: List<Wallpaper>, val category: String, val query: String, val sizes: SizeFilters.Filters)
+    private data class FeedInputs(
+        val records: List<Wallpaper>,
+        val category: String,
+        val query: String,
+        val sizes: SizeFilters.Filters,
+        val interests: Set<String>
+    )
     private var feedInputs: FeedInputs? = null
     private var feedList: List<Wallpaper> = emptyList()
     private var feedRequest: FeedInputs? = null
@@ -168,6 +179,12 @@ class MainActivity : AppCompatActivity(), FeedListener {
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { isGranted: Boolean ->
+        if (pendingDailyPermission) {
+            pendingDailyPermission = false
+            if (isGranted) turnOnDailyNotification()
+            else Toast.makeText(this, R.string.notifications_permission_denied, Toast.LENGTH_SHORT).show()
+            return@registerForActivityResult
+        }
         if (pendingNotificationPermission) {
             pendingNotificationPermission = false
             if (isGranted) {
@@ -184,6 +201,7 @@ class MainActivity : AppCompatActivity(), FeedListener {
         super.onCreate(savedInstanceState)
         pendingNotificationPermission =
             savedInstanceState?.getBoolean(STATE_PENDING_NOTIFICATION_PERMISSION) ?: false
+        pendingDailyPermission = savedInstanceState?.getBoolean(STATE_PENDING_DAILY_PERMISSION) ?: false
         enableEdgeToEdge()
         // The bottom bar's own surface fills the navigation bar area, so no contrast scrim on top of it
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
@@ -191,6 +209,7 @@ class MainActivity : AppCompatActivity(), FeedListener {
         setContentView(binding.root)
 
         analyticsTracker = AnalyticsTracker(FirebaseAnalytics.getInstance(this))
+        interests = Interests.selected(this)
         notificationWallpaperKey(intent)?.let {
             analyticsTracker.logEvent("notification_open", mapOf("wallpaper_key" to it))
         }
@@ -241,10 +260,9 @@ class MainActivity : AppCompatActivity(), FeedListener {
             currentTab = Tab.HOME
             pendingPin = key
         }
-        widgetWallpaperKey(intent)?.let { key ->
+        openWallpaperKey(intent)?.let { key ->
             currentTab = Tab.HOME
             pendingPin = key
-            analyticsTracker.logEvent("widget_open", mapOf("wallpaper_key" to key))
         }
 
         val restoredTab = savedInstanceState?.getString(STATE_TAB)
@@ -258,11 +276,10 @@ class MainActivity : AppCompatActivity(), FeedListener {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        widgetWallpaperKey(intent)?.let { key ->
+        openWallpaperKey(intent)?.let { key ->
             setIntent(intent)
             currentTab = Tab.HOME
             pendingPin = key
-            analyticsTracker.logEvent("widget_open", mapOf("wallpaper_key" to key))
             binding.bottomNav.selectedItemId = R.id.nav_home
             openPendingPin()
             return
@@ -298,6 +315,7 @@ class MainActivity : AppCompatActivity(), FeedListener {
         outState.putBoolean(STATE_SIZE_UHD, sizeFilters.uhd)
         outState.putString(STATE_SAVED_TAB, savedTab.name)
         outState.putBoolean(STATE_PENDING_NOTIFICATION_PERMISSION, pendingNotificationPermission)
+        outState.putBoolean(STATE_PENDING_DAILY_PERMISSION, pendingDailyPermission)
         super.onSaveInstanceState(outState)
     }
 
@@ -549,13 +567,14 @@ class MainActivity : AppCompatActivity(), FeedListener {
      * Filter + order like the website: All shuffled per session, a category newest first, Popular by
      * score; then the size filters. Desktop shows Pexels images in their original (landscape) shape.
      */
-    private fun currentFeedInputs() = FeedInputs(repo.records, activeCategory, query, sizeFilters)
+    private fun currentFeedInputs() = FeedInputs(repo.records, activeCategory, query, sizeFilters, interests)
 
     private fun sameFeedInputs(first: FeedInputs, second: FeedInputs) =
         first.records === second.records &&
             first.category == second.category &&
             first.query == second.query &&
-            first.sizes == second.sizes
+            first.sizes == second.sizes &&
+            first.interests == second.interests
 
     private fun cachedHomeFeed(inputs: FeedInputs): List<Wallpaper>? =
         feedInputs?.takeIf { sameFeedInputs(it, inputs) }?.let { feedList }
@@ -593,7 +612,7 @@ class MainActivity : AppCompatActivity(), FeedListener {
             POPULAR -> shuffleKeys().let { keys ->
                 matches.sortedWith(compareByDescending<Wallpaper> { it.score }.thenBy { keys.getValue(it) })
             }
-            ALL -> shuffleKeys().let { keys -> matches.sortedBy { keys.getValue(it) } }
+            ALL -> shuffleKeys().let { keys -> Interests.mix(matches.sortedBy { keys.getValue(it) }, inputs.interests) }
             else -> matches.reversed() // newest first (push keys sort by time)
         }
     }
@@ -608,6 +627,12 @@ class MainActivity : AppCompatActivity(), FeedListener {
         }
     }
 
+    /** Categories with the most wallpapers first (the interests card shows the biggest ones up front). */
+    private fun categoriesBySize(): List<WallpaperRepository.CategoryInfo> {
+        val counts = repo.records.groupingBy { it.category }.eachCount()
+        return repo.categories.sortedByDescending { counts[it.path] ?: 0 }
+    }
+
     private fun recentItems(): List<Wallpaper> = saved.recent.mapNotNull { repo.byKey[it.key] }
 
     private fun homeRows(feed: List<Wallpaper>?): List<FeedRow> = buildList {
@@ -615,6 +640,9 @@ class MainActivity : AppCompatActivity(), FeedListener {
 
         if (activeCategory == ALL && query.isEmpty()) {
             wallpaperOfTheDay()?.let { add(FeedRow.Daily(it)) }
+            if (feed != null && feed.isNotEmpty() && repo.categories.isNotEmpty() && Interests.shouldAsk(this@MainActivity)) {
+                add(FeedRow.InterestPicker(categoriesBySize(), interests))
+            }
             val recent = recentItems()
             if (recent.size >= 2) add(FeedRow.Recent(recent.take(RECENT_STRIP_MAX), showSeeAll = true))
         }
@@ -759,7 +787,27 @@ class MainActivity : AppCompatActivity(), FeedListener {
         toggleSave(row.image)
     }
 
-    override fun onDailyClick(image: Wallpaper) = openPin(image, listOf(image), "daily")
+    override fun onDailyClick(image: Wallpaper) {
+        if (DailyNotification.shouldOffer(this)) offerDailyNotification = true
+        openPin(image, listOf(image), "daily")
+    }
+
+    override fun onInterestsDone(selected: Set<String>) {
+        Interests.save(this, selected)
+        interests = selected
+        analyticsTracker.logEvent(
+            "interests_saved",
+            mapOf("count" to selected.size.toString(), "categories" to selected.sorted().joinToString(","))
+        )
+        snackbar(getString(R.string.interests_saved))
+        render(scrollToTop = true)
+    }
+
+    override fun onInterestsSkip() {
+        Interests.skip(this)
+        analyticsTracker.logEvent("interests_skipped")
+        render()
+    }
 
     override fun onRecentClick(items: List<Wallpaper>, index: Int) = openPin(items[index], items, "recent")
 
@@ -948,6 +996,13 @@ class MainActivity : AppCompatActivity(), FeedListener {
             else binding.headerAvatar.setImageDrawable(null)
         }
         if (currentTab == Tab.YOU) renderProfile()
+        if (offerDailyNotification) {
+            offerDailyNotification = false
+            snackbar(getString(R.string.daily_notification_offer), getString(R.string.daily_notification_turn_on)) {
+                analyticsTracker.logEvent("daily_notification_offer_accepted")
+                enableDailyNotification()
+            }
+        }
     }
 
     // ── You (account + settings) ────────────────────────────────────────────────
@@ -963,6 +1018,22 @@ class MainActivity : AppCompatActivity(), FeedListener {
             if (enabled) enableWallpaperNotifications() else disableWallpaperNotifications()
         }
         profile.rowRunNow.setOnClickListener { runAutoWallpaperNow() }
+        profile.rowDailyNotification.setOnClickListener {
+            if (DailyNotification.isEnabled(this)) {
+                DailyNotification.disable(this)
+                analyticsTracker.logEvent("daily_notification_disabled")
+                renderProfile()
+            } else {
+                enableDailyNotification()
+            }
+        }
+        profile.rowInterests.setOnClickListener {
+            Interests.askAgain(this)
+            binding.searchInput.setText("")
+            binding.bottomNav.selectedItemId = R.id.nav_home
+            goHome(ALL)
+            render(scrollToTop = true)
+        }
         profile.rowCheckUpdate.setOnClickListener {
             analyticsTracker.logEvent("check_updates_manual")
             checkForAppUpdates(force = true)
@@ -1048,6 +1119,12 @@ class MainActivity : AppCompatActivity(), FeedListener {
         val autoEnabled = AutoWallpaperManager.isEnabled(this)
         profile.switchAutoWallpaper.isChecked = autoEnabled
         profile.rowRunNow.isVisible = autoEnabled
+        profile.switchDailyNotification.isChecked = DailyNotification.isEnabled(this)
+        profile.interestsValue.text = interests
+            .mapNotNull { path -> repo.categories.firstOrNull { it.path == path }?.name }
+            .sorted()
+            .joinToString(", ")
+            .ifEmpty { getString(R.string.your_interests_none) }
         renderNotificationSubscription()
     }
 
@@ -1058,6 +1135,26 @@ class MainActivity : AppCompatActivity(), FeedListener {
         updatingNotificationSubscription = true
         binding.profile.switchNotifications.isChecked = enabled
         updatingNotificationSubscription = false
+    }
+
+    /** Turns the morning notification on, asking for the notification permission first on 13+. */
+    private fun enableDailyNotification() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingDailyPermission = true
+            requestPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        turnOnDailyNotification()
+    }
+
+    private fun turnOnDailyNotification() {
+        DailyNotification.enable(this)
+        analyticsTracker.logEvent("daily_notification_enabled")
+        snackbar(getString(R.string.daily_notification_on))
+        if (currentTab == Tab.YOU) renderProfile()
     }
 
     private fun enableWallpaperNotifications() {
@@ -1112,10 +1209,16 @@ class MainActivity : AppCompatActivity(), FeedListener {
             }
     }
 
-    /** Key of the wallpaper the home-screen widget was tapped on (consumed once). */
-    private fun widgetWallpaperKey(intent: Intent?): String? {
-        val key = intent?.getStringExtra(EXTRA_WIDGET_WALLPAPER_KEY) ?: return null
-        intent.removeExtra(EXTRA_WIDGET_WALLPAPER_KEY)
+    /**
+     * Key of the wallpaper the home-screen widget or the daily notification was tapped on
+     * (consumed once); logs "{source}_open".
+     */
+    private fun openWallpaperKey(intent: Intent?): String? {
+        val key = intent?.getStringExtra(EXTRA_OPEN_WALLPAPER_KEY) ?: return null
+        val source = intent.getStringExtra(EXTRA_OPEN_SOURCE) ?: SOURCE_WIDGET
+        intent.removeExtra(EXTRA_OPEN_WALLPAPER_KEY)
+        intent.removeExtra(EXTRA_OPEN_SOURCE)
+        analyticsTracker.logEvent("${source}_open", mapOf("wallpaper_key" to key))
         return key
     }
 
@@ -1309,8 +1412,12 @@ class MainActivity : AppCompatActivity(), FeedListener {
     }
 
     companion object {
-        /** Set by [DailyWallpaperWidget]: open this wallpaper's close-up. */
-        const val EXTRA_WIDGET_WALLPAPER_KEY = "widget_wallpaper_key"
+        /** Set by [DailyWallpaperWidget] and [DailyNotification]: open this wallpaper's close-up. */
+        const val EXTRA_OPEN_WALLPAPER_KEY = "open_wallpaper_key"
+        /** Where [EXTRA_OPEN_WALLPAPER_KEY] came from, for analytics: [SOURCE_WIDGET] or [SOURCE_DAILY_NOTIFICATION]. */
+        const val EXTRA_OPEN_SOURCE = "open_source"
+        const val SOURCE_WIDGET = "widget"
+        const val SOURCE_DAILY_NOTIFICATION = "daily_notification"
         private const val ALL = "All"
         private const val POPULAR = "popular"
         private const val WEB_HOST = "wallapp.shubhamy.in"
@@ -1318,6 +1425,7 @@ class MainActivity : AppCompatActivity(), FeedListener {
         private const val KEY_WALLPAPER_NOTIFICATIONS_ENABLED = "wallpaper_notifications_enabled"
         private const val WALLPAPER_NOTIFICATIONS_TOPIC = "wallpaper_updates"
         private const val STATE_PENDING_NOTIFICATION_PERMISSION = "pending_notification_permission"
+        private const val STATE_PENDING_DAILY_PERMISSION = "pending_daily_permission"
         private const val TAG = "MainActivity"
 
         /** First path segments that are website pages, not categories. */

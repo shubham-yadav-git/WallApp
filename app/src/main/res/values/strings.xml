@@ -192,7 +192,7 @@
     <string name="privacy_policy_data_title">Information We Collect</string>
     <string name="privacy_policy_data_body">We do not require account sign-in, and we do not intentionally collect personal profile information like your name or address. Wallpaper data (titles, image URLs, categories) is loaded from our backend to show content in the app. If you opt in to wallpaper notifications, Firebase Cloud Messaging uses an installation token to deliver them; the app does not log or upload that token. Third-party services used by the app (such as ad and analytics providers) may collect technical identifiers like device and advertising IDs according to their own policies.</string>
     <string name="privacy_policy_permissions_title">Permissions We Use</string>
-    <string name="privacy_policy_permissions_body">- INTERNET: Used to load wallpapers and category data from online sources.\n- WRITE_EXTERNAL_STORAGE (older Android versions): Used to save wallpapers to your device gallery when you choose Save.\n- SET_WALLPAPER: Used only when you choose Set Wallpaper from the app.\n- POST_NOTIFICATIONS (Android 13 and newer): Used only if you opt in to wallpaper update notifications.\n- AD_ID: Used by Google Ad services to provide ads and ad measurement.</string>
+    <string name="privacy_policy_permissions_body">- INTERNET: Used to load wallpapers and category data from online sources.\n- WRITE_EXTERNAL_STORAGE (older Android versions): Used to save wallpapers to your device gallery when you choose Save.\n- SET_WALLPAPER: Used only when you choose Set Wallpaper from the app.\n- POST_NOTIFICATIONS (Android 13 and newer): Used only if you opt in to wallpaper update notifications or the morning Wallpaper of the day notification.\n- AD_ID: Used by Google Ad services to provide ads and ad measurement.</string>
     <string name="privacy_policy_sharing_title">How We Use Information</string>
     <string name="privacy_policy_sharing_body">We use app data to show wallpapers, enable search and category browsing, save/share wallpapers, and improve app stability. We do not sell your personal data. We may rely on trusted services such as Firebase and Google services to deliver app functionality.</string>
     <string name="privacy_policy_security_title">Data Security</string>
@@ -252,4 +252,22 @@
     <string name="daily_widget_set_desc">Set as home screen wallpaper</string>
     <string name="daily_widget_empty">Open WallApp to load today’s wallpaper</string>
     <string name="daily_widget_setting">Setting today’s wallpaper…</string>
+
+    <!-- Daily notification (opt-in) -->
+    <string name="daily_notification_title">Wallpaper of the day</string>
+    <string name="daily_notification_subtitle">A new wallpaper every morning at 9</string>
+    <string name="daily_notification_channel_desc">One wallpaper pick each morning, only if you turn it on</string>
+    <string name="daily_notification_offer">Get the wallpaper of the day every morning?</string>
+    <string name="daily_notification_turn_on">Turn on</string>
+    <string name="daily_notification_on">You’ll get a new wallpaper every morning at 9</string>
+
+    <!-- Interests (one-time Home card) -->
+    <string name="interests_title">Pick a few favourites</string>
+    <string name="interests_text">We’ll show more of these on Home. You can change them anytime in You.</string>
+    <string name="interests_done">Done</string>
+    <string name="interests_skip">Skip</string>
+    <string name="interests_more">+%1$d more</string>
+    <string name="interests_saved">Home now leans toward your picks</string>
+    <string name="your_interests">Your interests</string>
+    <string name="your_interests_none">Pick categories to see more of on Home</string>
 </resources>
