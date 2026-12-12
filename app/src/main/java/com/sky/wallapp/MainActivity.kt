@@ -2,7 +2,6 @@ package com.sky.wallapp
 
 import android.content.Intent
 import android.content.IntentSender
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,7 +14,6 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -183,8 +181,8 @@ class MainActivity : AppCompatActivity(), FeedListener {
         super.onCreate(savedInstanceState)
         pendingNotificationPermission =
             savedInstanceState?.getBoolean(STATE_PENDING_NOTIFICATION_PERMISSION) ?: false
-        // The bottom bar's own surface fills the navigation bar area, so no system scrim on top of it
-        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT))
+        enableEdgeToEdge()
+        // The bottom bar's own surface fills the navigation bar area, so no contrast scrim on top of it
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
