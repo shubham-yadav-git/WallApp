@@ -27,6 +27,8 @@ sealed class FeedRow(val id: String) {
     data class Heading(val title: String, val count: String?) : FeedRow("heading")
     data class SizeFilterBar(val filters: SizeFilters.Filters) : FeedRow("size-filters")
     data class Daily(val image: Wallpaper) : FeedRow("daily")
+    data class InterestPicker(val categories: List<WallpaperRepository.CategoryInfo>, val selected: Set<String>) :
+        FeedRow("interests")
     data class Recent(val items: List<Wallpaper>, val showSeeAll: Boolean) : FeedRow("recent")
     data class Empty(
         val title: String?,
@@ -52,6 +54,8 @@ interface FeedListener {
     fun onPinClick(row: FeedRow.Pin) {}
     fun onPinLongClick(row: FeedRow.Pin) {}
     fun onDailyClick(image: Wallpaper) {}
+    fun onInterestsDone(selected: Set<String>) {}
+    fun onInterestsSkip() {}
     fun onRecentClick(items: List<Wallpaper>, index: Int) {}
     fun onRecentSeeAll() {}
     fun onRecentClear() {}
@@ -72,6 +76,7 @@ class FeedAdapter(private val listener: FeedListener) : ListAdapter<FeedRow, Rec
         is FeedRow.Heading -> TYPE_HEADING
         is FeedRow.SizeFilterBar -> TYPE_SIZE_FILTERS
         is FeedRow.Daily -> TYPE_DAILY
+        is FeedRow.InterestPicker -> TYPE_INTERESTS
         is FeedRow.Recent -> TYPE_RECENT
         is FeedRow.Empty -> TYPE_EMPTY
         FeedRow.Loading -> TYPE_LOADING
@@ -93,6 +98,7 @@ class FeedAdapter(private val listener: FeedListener) : ListAdapter<FeedRow, Rec
             TYPE_HEADING -> HeadingHolder(inflate(R.layout.item_feed_heading))
             TYPE_SIZE_FILTERS -> SizeFiltersHolder(inflate(R.layout.item_size_filters))
             TYPE_DAILY -> DailyHolder(inflate(R.layout.item_daily_hero))
+            TYPE_INTERESTS -> InterestsHolder(inflate(R.layout.item_interests))
             TYPE_RECENT -> RecentHolder(inflate(R.layout.item_recent_strip))
             TYPE_EMPTY -> EmptyHolder(inflate(R.layout.item_feed_empty))
             TYPE_SYNC -> SyncHolder(inflate(R.layout.item_sync_banner))
@@ -120,6 +126,7 @@ class FeedAdapter(private val listener: FeedListener) : ListAdapter<FeedRow, Rec
             is FeedRow.Heading -> (holder as HeadingHolder).bind(row)
             is FeedRow.SizeFilterBar -> (holder as SizeFiltersHolder).bind(row)
             is FeedRow.Daily -> (holder as DailyHolder).bind(row)
+            is FeedRow.InterestPicker -> (holder as InterestsHolder).bind(row)
             is FeedRow.Recent -> (holder as RecentHolder).bind(row)
             is FeedRow.Empty -> (holder as EmptyHolder).bind(row)
             is FeedRow.SyncBanner -> (holder as SyncHolder).bind(row)
@@ -320,6 +327,66 @@ class FeedAdapter(private val listener: FeedListener) : ListAdapter<FeedRow, Rec
         }
     }
 
+    /**
+     * Category chips (multi-select), biggest categories first: the first [INTEREST_CHIPS] plus any
+     * already picked, then a "+N more" chip that shows the rest. The picks live here until Done,
+     * so rebinding keeps them.
+     */
+    private inner class InterestsHolder(view: View) : RecyclerView.ViewHolder(view) {
+        private val chips: ChipGroup = view.findViewById(R.id.interests_chips)
+        private val done: MaterialButton = view.findViewById(R.id.interests_done)
+        private var picked = mutableSetOf<String>()
+        private var boundCategories: List<WallpaperRepository.CategoryInfo>? = null
+        private var expanded = false
+
+        init {
+            done.setOnClickListener { listener.onInterestsDone(picked.toSet()) }
+            view.findViewById<View>(R.id.interests_skip).setOnClickListener { listener.onInterestsSkip() }
+        }
+
+        fun bind(row: FeedRow.InterestPicker) {
+            if (row.categories == boundCategories) return
+            boundCategories = row.categories
+            picked = row.selected.filterTo(mutableSetOf()) { path -> row.categories.any { it.path == path } }
+            expanded = false
+            renderChips()
+        }
+
+        private fun renderChips() {
+            val categories = boundCategories.orEmpty()
+            val shown = if (expanded) categories else categories.filterIndexed { i, c -> i < INTEREST_CHIPS || c.path in picked }
+            chips.removeAllViews()
+            val inflater = LayoutInflater.from(chips.context)
+            shown.forEach { category ->
+                val chip = inflater.inflate(R.layout.item_category_chip, chips, false) as Chip
+                chip.id = View.generateViewId()
+                chip.text = category.name
+                chip.isCheckable = true
+                chip.isChecked = category.path in picked
+                chip.setOnCheckedChangeListener { _, checked ->
+                    if (checked) picked += category.path else picked -= category.path
+                    renderDone()
+                }
+                chips.addView(chip)
+            }
+            val hidden = categories.size - shown.size
+            if (hidden > 0) {
+                val more = inflater.inflate(R.layout.item_category_chip, chips, false) as Chip
+                more.id = View.generateViewId()
+                more.text = chips.context.getString(R.string.interests_more, hidden)
+                more.isCheckable = false
+                more.setOnClickListener { expanded = true; renderChips() }
+                chips.addView(more)
+            }
+            renderDone()
+        }
+
+        private fun renderDone() {
+            done.isEnabled = picked.isNotEmpty()
+            done.alpha = if (done.isEnabled) 1f else DISABLED_ALPHA
+        }
+    }
+
     private inner class RecentHolder(view: View) : RecyclerView.ViewHolder(view) {
         private val seeAll: View = view.findViewById(R.id.recent_see_all)
         private val list: RecyclerView = view.findViewById(R.id.recent_list)
@@ -382,6 +449,9 @@ class FeedAdapter(private val listener: FeedListener) : ListAdapter<FeedRow, Rec
         private const val TYPE_SUB = 9
         private const val TYPE_SIZE_FILTERS = 10
         private const val TYPE_DAILY = 11
+        private const val TYPE_INTERESTS = 12
+        private const val INTEREST_CHIPS = 12
+        private const val DISABLED_ALPHA = 0.38f
 
         private val DIFF = object : DiffUtil.ItemCallback<FeedRow>() {
             override fun areItemsTheSame(oldItem: FeedRow, newItem: FeedRow) = oldItem.id == newItem.id

@@ -156,7 +156,10 @@ class DailyWidgetWorker(appContext: Context, params: WorkerParameters) : Corouti
     private fun openIntent(context: Context, key: String?): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            key?.let { putExtra(MainActivity.EXTRA_WIDGET_WALLPAPER_KEY, it) }
+            key?.let {
+                putExtra(MainActivity.EXTRA_OPEN_WALLPAPER_KEY, it)
+                putExtra(MainActivity.EXTRA_OPEN_SOURCE, MainActivity.SOURCE_WIDGET)
+            }
         }
         return PendingIntent.getActivity(context, REQUEST_OPEN, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
