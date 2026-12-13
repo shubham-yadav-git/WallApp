@@ -1,0 +1,58 @@
+<!DOCTYPE html><html><head><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<canvas id="c" width="1920" height="1080"></canvas><video id="v" src="raw.mp4" muted playsinline preload="auto" style="display:none"></video>
+<script>
+const W=1920,H=1080,FONT='-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-serif';
+const SEG=[ // source in/out (s) + caption
+ {a:0.5,b:10.0,t:'Fresh wallpapers, every day',s:'A new Wallpaper of the Day, and nearly 10,000 more to explore'},
+ {a:16.0,b:26.5,t:'Browse by category',s:'Nature, Cars, AMOLED, Space, Minimal and more'},
+ {a:27.5,b:33.8,t:'See it full screen',s:'Swipe through wallpapers, then set one in a tap'},
+ {a:39.5,b:47.5,t:'Search any look',s:'Find exactly the vibe you are after'},
+ {a:55.2,b:61.0,t:'Only the sharpest',s:'Filter for 4K, or by phone and desktop sizes'}];
+const INTRO=2.8,OUTRO=3.6,FADE=0.25;
+let off=INTRO;SEG.forEach(s=>{s.st=off;off+=s.b-s.a;});const TOTAL=off+OUTRO;
+const markWhite=new Path2D('M348,642 L886,642 971.6,790.2 864.7,975.3 779.1,827 663.1,827 806.6,1075.4 702.4,1255.8Z M1652,642 L1114,642 1028.4,790.2 1135.3,975.3 1220.9,827 1336.9,827 1193.4,1075.4 1297.6,1255.8Z');
+const markChev=new Path2D('M1000,841.6 L729.2,1310.6 835.2,1494.2 1000,1208.8 1164.8,1494.2 1270.8,1310.6Z');
+const c=document.getElementById('c'),x=c.getContext('2d'),v=document.getElementById('v');
+const ease=t=>t<0?0:t>1?1:1-Math.pow(1-t,3), clamp=t=>Math.max(0,Math.min(1,t));
+function mark(cx,cy,w,a){x.save();x.globalAlpha=a;const s=w/1304;x.translate(cx-1000*s,cy-1068*s);x.scale(s,s);x.fillStyle='#fff';x.fill(markWhite);
+ const g=x.createLinearGradient(0,842,0,1494);g.addColorStop(0,'#0088FF');g.addColorStop(1,'#00D4FF');x.fillStyle=g;x.fill(markChev);x.restore();}
+function bg(t){x.fillStyle='#07080d';x.fillRect(0,0,W,H);
+ const blobs=[[420,260,520,'0,136,255',.42],[1560,860,560,'230,85,58',.40],[1500,180,420,'123,77,255',.36],[300,900,420,'0,198,167',.22]];
+ for(const [bx,by,r,col,a] of blobs){const dx=Math.sin(t*.25+bx)*40,dy=Math.cos(t*.2+by)*30;const g=x.createRadialGradient(bx+dx,by+dy,0,bx+dx,by+dy,r*1.6);g.addColorStop(0,`rgba(${col},${a})`);g.addColorStop(1,`rgba(${col},0)`);x.fillStyle=g;x.fillRect(0,0,W,H);}
+ const vg=x.createRadialGradient(W/2,H/2,300,W/2,H/2,1200);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,.55)');x.fillStyle=vg;x.fillRect(0,0,W,H);}
+function rr(px,py,w,h,r){x.beginPath();x.roundRect(px,py,w,h,r);}
+const SW=432,SH=960; // screen 0.45 aspect
+function phone(cx,cy,a,dim){const px=cx-SW/2,py=cy-SH/2;x.save();x.globalAlpha=a;
+ x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=80;x.shadowOffsetY=30;rr(px-16,py-16,SW+32,SH+32,70);x.fillStyle='#0d0f15';x.fill();x.shadowColor='transparent';
+ rr(px,py,SW,SH,56);x.save();x.clip();if(v.readyState>=2)x.drawImage(v,px,py,SW,SH);x.fillStyle=`rgba(0,0,0,${dim})`;x.fillRect(px,py,SW,SH);x.restore();
+ rr(px-16,py-16,SW+32,SH+32,70);const g=x.createLinearGradient(px,py,px+SW,py+SH);g.addColorStop(0,'rgba(255,255,255,.45)');g.addColorStop(.5,'rgba(255,255,255,.04)');g.addColorStop(1,'rgba(255,255,255,.25)');x.strokeStyle=g;x.lineWidth=3;x.stroke();x.restore();}
+function text(s,px,py,size,weight,col,a,align='left',ls=0){x.save();x.globalAlpha=a;x.font=`${weight} ${size}px ${FONT}`;x.fillStyle=col;x.textAlign=align;x.letterSpacing=ls+'px';x.fillText(s,px,py);x.restore();}
+function caption(i,lt,dur){const inA=ease(lt/0.5),outA=1-clamp((lt-(dur-0.35))/0.35),a=Math.min(inA,outA),dy=(1-inA)*30;
+ const s=SEG[i];text('0'+(i+1)+' / 05',180,400+dy,30,600,'#5EB8FF',a,'left',6);
+ x.font=`800 80px ${FONT}`;const fs=Math.min(80,Math.floor(80*900/x.measureText(s.t).width));text(s.t,180,500+dy,fs,800,'#fff',a);
+ // wrap sub
+ x.font=`400 38px ${FONT}`;const ws=s.s.split(' ');let line='',ly=580;const lines=[];for(const w of ws){const tt=line?line+' '+w:w;if(x.measureText(tt).width>760){lines.push(line);line=w;}else line=tt;}lines.push(line);
+ lines.forEach((l,k)=>text(l,180,ly+k*54+dy,38,400,'rgba(255,255,255,.72)',a));}
+let t0=null,seg=-1,rec,chunks=[],done;
+async function seekTo(s){v.currentTime=s;await new Promise(r=>v.onseeked=r);}
+function frame(now){const t=(now-t0)/1000;bg(t);
+ if(t<INTRO){const a=ease(t/0.8),out=1-clamp((t-INTRO+0.5)/0.5);mark(W/2,H/2-80,240*(0.85+0.15*a),Math.min(a,out));
+  text('WallApp',W/2,H/2+120,110,800,'#fff',Math.min(ease((t-0.3)/0.7),out),'center');
+  text('HD & 4K WALLPAPERS',W/2,H/2+190,34,500,'rgba(255,255,255,.7)',Math.min(ease((t-0.6)/0.7),out),'center',10);}
+ else if(t<TOTAL-OUTRO){let i=SEG.findIndex(s=>t>=s.st&&t<s.st+(s.b-s.a));if(i<0)i=SEG.length-1;const s=SEG[i],lt=t-s.st;
+  if(i!==seg){seg=i;v.pause();seekTo(s.a).then(()=>v.play());}
+  const enter=ease((t-INTRO)/0.7),exit=1-ease((t-(TOTAL-OUTRO))/0.5+1);
+  const dim=Math.max(1-clamp(lt/FADE),1-clamp((s.b-s.a-lt)/FADE))*0.85;
+  phone(1440+(1-enter)*300,H/2,Math.min(enter,exit),dim);caption(i,lt,s.b-s.a);
+  mark(180+48,150,96,0.9);text('WallApp',180+110,166,40,800,'#fff',0.9);}
+ else {const lt=t-(TOTAL-OUTRO);v.pause();const a=ease(lt/0.7);mark(W/2,H/2-110,220,a);
+  text('WallApp',W/2,H/2+90,104,800,'#fff',ease((lt-0.2)/0.7),'center');
+  text('Get it free on Google Play',W/2,H/2+170,44,500,'rgba(255,255,255,.8)',ease((lt-0.5)/0.7),'center');}
+ if(t<TOTAL)requestAnimationFrame(frame);else{rec.stop();}}
+window.start=async()=>{await new Promise(r=>v.readyState>=2?r():v.oncanplay=r);await seekTo(SEG[0].a);
+ const stream=c.captureStream(30);const mime=['video/mp4;codecs=avc1.640028','video/webm;codecs=vp9'].find(m=>MediaRecorder.isTypeSupported(m));
+ rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:16e6});rec.ondataavailable=e=>chunks.push(e.data);
+ done=new Promise(r=>rec.onstop=r);rec.start(1000);t0=performance.now();requestAnimationFrame(frame);await done;
+ const blob=new Blob(chunks,{type:mime});const buf=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=0x8000)s+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));
+ return {mime,total:TOTAL,b64:btoa(s)};};
+</script></body></html>
