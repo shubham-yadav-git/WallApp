@@ -1,0 +1,44 @@
+<!DOCTYPE html><html><head><link rel="stylesheet" href="studio.css"></head><body>
+<svg width="4096" height="2304" viewBox="0 0 4096 2304" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'SF Pro Display','Helvetica Neue',sans-serif">
+<defs>
+ <radialGradient id="bg" cx="50%" cy="50%" r="70%"><stop offset="0" stop-color="#191e2e"/><stop offset="1" stop-color="#07080d"/></radialGradient>
+ <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="230"/></filter>
+ <filter id="sh" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="30" stdDeviation="40" flood-color="#000" flood-opacity=".55"/></filter>
+ <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".15"/></linearGradient>
+</defs>
+<rect width="4096" height="2304" fill="url(#bg)"/>
+<circle cx="800" cy="500" r="700" fill="#0088FF" opacity=".4" filter="url(#blur)"/>
+<circle cx="3350" cy="1850" r="750" fill="#E6553A" opacity=".4" filter="url(#blur)"/>
+<circle cx="3300" cy="350" r="550" fill="#7B4DFF" opacity=".38" filter="url(#blur)"/>
+<circle cx="650" cy="1950" r="550" fill="#00A884" opacity=".3" filter="url(#blur)"/>
+<g id="tiles"></g>
+<text x="2048" y="1200" text-anchor="middle" fill="#fff" font-size="300" font-weight="800" letter-spacing="-4">shubhamy</text>
+<text x="2048" y="1360" text-anchor="middle" fill="#fff" fill-opacity=".7" font-size="80" letter-spacing="14">SIMPLE APPS, MADE WITH CARE</text>
+</svg>
+<script>
+const W='stroke="#fff" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+const glyph={
+ wall:`<path d="M-60 -70 H60 V70 H-60Z" ${W}/><circle cx="20" cy="-30" r="16" fill="#fff"/><path d="M-60 50 L-15 0 L20 35 L40 15 L60 35" ${W}/>`,
+ pdf:`<path d="M-50 -75 H25 L55 -45 V75 H-50Z" ${W}/><path d="M-25 -10 H30 M-25 20 H30 M-25 50 H10" ${W}/>`,
+ todo:`<path d="M-55 -45 L-40 -30 L-15 -60 M5 -40 H60 M-55 15 L-40 30 L-15 0 M5 20 H60 M-55 70 H-15 M5 70 H60" ${W}/>`,
+ ttt:`<path d="M-25 -75 V75 M25 -75 V75 M-75 -25 H75 M-75 25 H75" ${W}/><circle cx="-50" cy="-50" r="14" ${W}/><path d="M38 38 L62 62 M62 38 L38 62" ${W}/>`,
+ lock:`<rect x="-55" y="-10" width="110" height="85" rx="18" ${W}/><path d="M-32 -10 V-35 A32 32 0 0 1 32 -35 V-10" ${W}/><circle cx="0" cy="32" r="10" fill="#fff"/>`,
+ edu:`<path d="M-80 -20 L0 -60 L80 -20 L0 20Z M-45 0 V45 Q0 75 45 45 V0" ${W}/>`,
+ live:`<circle r="70" ${W}/><path d="M-18 -32 L34 0 L-18 32Z" fill="#fff"/>`,
+ math:`<path d="M-60 -40 H-10 M-35 -65 V-15 M15 -40 H65 M-58 20 L-12 66 M-12 20 L-58 66 M15 35 H65 M15 55 H65" ${W}/>`,
+ leaf:`<path d="M-55 60 Q-60 -60 60 -65 Q65 55 -55 60Z M-55 60 L25 -25" ${W}/>`,
+ chat:`<path d="M-70 -50 H70 V35 H-10 L-45 65 V35 H-70Z" ${W}/>`
+};
+const grads=[['#FF7A59','#E6553A'],['#3FA9FF','#0066FF'],['#2EE6A8','#00A884'],['#B58CFF','#7B4DFF'],['#FFD166','#F4A100'],['#FF6FA8','#D63384'],['#5EE7FF','#0096C7'],['#9BE15D','#2FA84F']];
+// x,y,size,rot,glyph
+const T=[[620,560,330,-10,'wall'],[1250,330,260,8,'pdf'],[1060,1000,230,-6,'todo'],[480,1380,280,12,'ttt'],[1200,1700,300,-8,'lock'],
+ [3480,560,330,10,'edu'],[2850,330,260,-8,'live'],[3040,1000,230,6,'math'],[3620,1380,280,-12,'leaf'],[2900,1700,300,8,'chat'],
+ [2048,1900,0,0,'']];
+let h='',i=0;
+for(const [x,y,s,r,g] of T){ if(!s) continue; const [a,b]=grads[i%grads.length];
+ h+=`<linearGradient id="g${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
+ <g transform="translate(${x} ${y}) rotate(${r})"><g filter="url(#sh)"><rect x="${-s/2}" y="${-s/2}" width="${s}" height="${s}" rx="${s*.26}" fill="url(#g${i})"/></g>
+ <rect x="${-s/2}" y="${-s/2}" width="${s}" height="${s}" rx="${s*.26}" fill="none" stroke="url(#rim)" stroke-width="5"/>
+ <g transform="scale(${s/300})">${glyph[g]}</g></g>`; i++; }
+document.getElementById('tiles').innerHTML=h;
+</script></body></html>

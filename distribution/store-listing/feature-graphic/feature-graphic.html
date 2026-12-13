@@ -1,0 +1,57 @@
+<!DOCTYPE html><html><head><style>html,body{margin:0;width:1024px;height:500px;overflow:hidden;background:#0a0c12}</style></head><body>
+<svg id="s" width="1024" height="500" viewBox="0 300 4096 2000" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, 'SF Pro Display', 'Helvetica Neue', sans-serif">
+<defs>
+ <linearGradient id="chev" x1="0" y1="842" x2="0" y2="1494" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0088FF"/><stop offset="1" stop-color="#00D4FF"/></linearGradient>
+ <radialGradient id="bg" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#1a1f30"/><stop offset="1" stop-color="#07080d"/></radialGradient>
+ <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="220"/></filter>
+ <filter id="b60" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="60"/></filter>
+ <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="0" dy="40" stdDeviation="50" flood-color="#000" flood-opacity=".6"/></filter>
+ <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity=".06"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient>
+ <!-- wallpapers -->
+ <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1055"/><stop offset=".55" stop-color="#E6553A"/><stop offset="1" stop-color="#FFB36B"/></linearGradient>
+ <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06122b"/><stop offset="1" stop-color="#1f4b8f"/></linearGradient>
+ <linearGradient id="ocean" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#00c6a7"/><stop offset="1" stop-color="#1e3c72"/></linearGradient>
+ <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7B4DFF"/><stop offset="1" stop-color="#ff5fa2"/></linearGradient>
+ <linearGradient id="forest" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9f1e3"/><stop offset="1" stop-color="#2f6b4f"/></linearGradient>
+ <linearGradient id="core" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#151a2b"/><stop offset="1" stop-color="#0b0e18"/></linearGradient>
+ <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#07080d" stop-opacity="0"/><stop offset="1" stop-color="#07080d" stop-opacity=".9"/></linearGradient>
+ <clipPath id="scr"><rect x="-260" y="-540" width="520" height="1080" rx="70"/></clipPath>
+</defs>
+<rect width="4096" height="2304" fill="url(#bg)"/>
+<circle cx="900" cy="500" r="700" fill="#0088FF" opacity=".45" filter="url(#blur)"/>
+<circle cx="3300" cy="1800" r="750" fill="#E6553A" opacity=".45" filter="url(#blur)"/>
+<circle cx="3200" cy="400" r="550" fill="#7B4DFF" opacity=".4" filter="url(#blur)"/>
+<circle cx="700" cy="1900" r="500" fill="#00c6a7" opacity=".25" filter="url(#blur)"/>
+<g id="phones"></g>
+<rect y="1700" width="4096" height="604" fill="url(#fade)"/>
+<text x="2048" y="2010" text-anchor="middle" fill="#fff" font-size="150" font-weight="700" letter-spacing="2">WallApp</text>
+<text x="2048" y="2130" text-anchor="middle" fill="#ffffff" fill-opacity=".7" font-size="70" font-weight="400" letter-spacing="10">HD &amp; 4K WALLPAPERS · FRESH EVERY DAY</text>
+<template id="mark"><path fill="#FFFFFF" d="M348,642 L886,642 971.6,790.2 864.7,975.3 779.1,827 663.1,827 806.6,1075.4 702.4,1255.8Z M1652,642 L1114,642 1028.4,790.2 1135.3,975.3 1220.9,827 1336.9,827 1193.4,1075.4 1297.6,1255.8Z"/>
+<path fill="url(#chev)" d="M1000,841.6 L729.2,1310.6 835.2,1494.2 1000,1208.8 1164.8,1494.2 1270.8,1310.6Z"/></template>
+</svg>
+<script>
+const NS="http://www.w3.org/2000/svg";
+const screens={
+ sun:`<rect x="-260" y="-540" width="520" height="1080" fill="url(#sun)"/><circle cx="0" cy="40" r="150" fill="#FFE2A8" opacity=".95"/>
+  <path d="M-260 180 Q-130 120 0 180 T260 180 V540 H-260Z" fill="#9c2f4b" opacity=".85"/><path d="M-260 280 Q-130 220 0 280 T260 280 V540 H-260Z" fill="#5a1b52"/><path d="M-260 400 Q-130 350 0 400 T260 400 V540 H-260Z" fill="#2b1055"/>`,
+ night:`<rect x="-260" y="-540" width="520" height="1080" fill="url(#night)"/><circle cx="120" cy="-320" r="80" fill="#f4f1de"/>${Array.from({length:40},(_,i)=>`<circle cx="${(i*97%520)-260}" cy="${(i*173%600)-540}" r="${i%3?3:5}" fill="#fff" opacity=".7"/>`).join("")}
+  <path d="M-260 260 L-120 40 L0 200 L120 -20 L260 220 V540 H-260Z" fill="#132a54"/><path d="M-260 380 L-60 160 L80 320 L180 220 L260 300 V540 H-260Z" fill="#0a1733"/>`,
+ ocean:`<rect x="-260" y="-540" width="520" height="1080" fill="url(#ocean)"/>${[380,300,220,140,60].map((r,i)=>`<circle cx="-120" cy="300" r="${r}" fill="none" stroke="#fff" stroke-opacity="${.12+i*.05}" stroke-width="18"/>`).join("")}`,
+ violet:`<rect x="-260" y="-540" width="520" height="1080" fill="url(#violet)"/><circle cx="-160" cy="-300" r="260" fill="#ffd166" opacity=".55" filter="url(#b60)"/><circle cx="180" cy="260" r="300" fill="#00d4ff" opacity=".5" filter="url(#b60)"/>`,
+ forest:`<rect x="-260" y="-540" width="520" height="1080" fill="url(#forest)"/>${Array.from({length:9},(_,i)=>{const x=-260+i*65,h=260+(i*71%180);return `<path d="M${x} 540 L${x+40} ${540-h-200} L${x+80} 540Z" fill="#1d4734" opacity=".${6+i%4}"/>`}).join("")}`,
+ stripes:`<rect x="-260" y="-540" width="520" height="1080" fill="#111"/>${["#E6553A","#FF9A5A","#FFD166","#06D6A0","#118AB2","#7B4DFF"].map((c,i)=>`<rect x="-700" y="${-600+i*200}" width="1400" height="120" fill="${c}" transform="rotate(-30)"/>`).join("")}`,
+ core:`<rect x="-260" y="-540" width="520" height="1080" fill="url(#core)"/><circle cx="0" cy="-60" r="260" fill="#0088FF" opacity=".35" filter="url(#b60)"/><g transform="translate(-195 -215) scale(.195)">${document.getElementById('mark').innerHTML}</g>`
+};
+// fan layout: [x, y, rot, scale, screen]
+const L=[[520,1150,-14,.82,'forest'],[1060,1020,-9,.9,'night'],[1560,940,-4,.97,'sun'],[2536,940,4,.97,'violet'],[3036,1020,9,.9,'ocean'],[3576,1150,14,.82,'stripes'],[2048,900,0,1.08,'core']];
+const g=document.getElementById('phones');
+for(const [x,y,r,s,k] of L){
+ const p=document.createElementNS(NS,'g');
+ p.setAttribute('transform',`translate(${x} ${y}) rotate(${r}) scale(${s})`);
+ p.innerHTML=`<g filter="url(#shadow)"><rect x="-282" y="-562" width="564" height="1124" rx="90" fill="#0d0f15"/></g>
+  <g clip-path="url(#scr)">${screens[k]}</g>
+  <rect x="-282" y="-562" width="564" height="1124" rx="90" fill="none" stroke="url(#rim)" stroke-width="6"/>
+  <rect x="-60" y="-515" width="120" height="30" rx="15" fill="#000" opacity=".85"/>`;
+ g.appendChild(p);
+}
+</script></body></html>
