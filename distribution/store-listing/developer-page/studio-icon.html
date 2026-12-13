@@ -1,0 +1,25 @@
+<!DOCTYPE html><html><head><link rel="stylesheet" href="studio.css"></head><body>
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'SF Pro Rounded','Helvetica Neue',sans-serif">
+<defs>
+ <radialGradient id="bg" cx="50%" cy="40%" r="75%"><stop offset="0" stop-color="#1d2233"/><stop offset="1" stop-color="#090b11"/></radialGradient>
+ <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="40"/></filter>
+ <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity=".5"/></filter>
+ <linearGradient id="t1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF7A59"/><stop offset="1" stop-color="#E6553A"/></linearGradient>
+ <linearGradient id="t2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3FA9FF"/><stop offset="1" stop-color="#0066FF"/></linearGradient>
+ <linearGradient id="t3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2EE6A8"/><stop offset="1" stop-color="#00A884"/></linearGradient>
+ <linearGradient id="t4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B58CFF"/><stop offset="1" stop-color="#7B4DFF"/></linearGradient>
+ <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity=".8"/></linearGradient>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"/>
+<circle cx="110" cy="100" r="130" fill="#0088FF" opacity=".45" filter="url(#blur)"/>
+<circle cx="420" cy="430" r="140" fill="#E6553A" opacity=".45" filter="url(#blur)"/>
+<g transform="translate(256 256)" filter="url(#sh)">
+ <rect x="-150" y="-150" width="140" height="140" rx="38" fill="url(#t1)"/>
+ <rect x="10" y="-150" width="140" height="140" rx="38" fill="url(#t2)"/>
+ <rect x="-150" y="10" width="140" height="140" rx="38" fill="url(#t4)"/>
+ <rect x="10" y="10" width="140" height="140" rx="70" fill="url(#t3)"/>
+</g>
+<circle cx="256" cy="256" r="92" fill="#0d1018" filter="url(#sh)"/>
+<circle cx="256" cy="256" r="92" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="4"/>
+<text x="256" y="300" text-anchor="middle" font-size="150" font-weight="800" fill="#fff">s</text>
+</svg></body></html>
