@@ -97,6 +97,13 @@
     <!-- Website parity -->
     <string name="sign_in">Sign in</string>
     <string name="sign_out">Sign out</string>
+    <string name="delete_account">Delete account</string>
+    <string name="delete_account_title">Delete your account?</string>
+    <string name="delete_account_message">This permanently deletes your WallApp account and your saved wallpapers and collections, on this phone and on the website. Google will ask you to confirm your account first. This can\'t be undone.</string>
+    <string name="delete_account_confirm">Delete</string>
+    <string name="delete_account_failed">Couldn\'t delete your account</string>
+    <string name="account_deleted">Your account and saved items were deleted.</string>
+    <string name="ad_privacy_settings">Ad privacy settings</string>
     <string name="continue_with_google">Continue with Google</string>
     <string name="opening_google">Opening Google…</string>
     <string name="sign_in_failed">Couldn’t sign in. Please try again.</string>
@@ -187,16 +194,16 @@
     <string name="theme_dark">Dark</string>
 
     <string name="privacy_policy_title">Privacy Policy</string>
-    <string name="privacy_policy_last_updated">Last updated: March 19, 2026</string>
+    <string name="privacy_policy_last_updated">Last updated: December 15, 2026</string>
     <string name="privacy_policy_intro">WallApp provides wallpaper browsing and download features. This policy explains what information is used when you use the app.</string>
     <string name="privacy_policy_data_title">Information We Collect</string>
-    <string name="privacy_policy_data_body">We do not require account sign-in, and we do not intentionally collect personal profile information like your name or address. Wallpaper data (titles, image URLs, categories) is loaded from our backend to show content in the app. If you opt in to wallpaper notifications, Firebase Cloud Messaging uses an installation token to deliver them; the app does not log or upload that token. Third-party services used by the app (such as ad and analytics providers) may collect technical identifiers like device and advertising IDs according to their own policies.</string>
+    <string name="privacy_policy_data_body">You can use WallApp without an account. If you choose to sign in with Google, we receive your name, email address and account ID from Google (through Firebase Authentication) and store your saved wallpapers and collections so they sync with the WallApp website. Wallpaper data (titles, image URLs, categories) is loaded from our backend. Google AdMob, the ad service in the app, collects your advertising ID, IP address (approximate location), ad and app interactions and diagnostic data to show and measure ads and prevent fraud. Google Analytics for Firebase records how the app is used, such as screens, searches, downloads and errors. If you opt in to notifications, Firebase Cloud Messaging uses an installation token to deliver them.</string>
     <string name="privacy_policy_permissions_title">Permissions We Use</string>
     <string name="privacy_policy_permissions_body">- INTERNET: Used to load wallpapers and category data from online sources.\n- WRITE_EXTERNAL_STORAGE (older Android versions): Used to save wallpapers to your device gallery when you choose Save.\n- SET_WALLPAPER: Used only when you choose Set Wallpaper from the app.\n- POST_NOTIFICATIONS (Android 13 and newer): Used only if you opt in to wallpaper update notifications or the morning Wallpaper of the day notification.\n- AD_ID: Used by Google Ad services to provide ads and ad measurement.</string>
     <string name="privacy_policy_sharing_title">How We Use Information</string>
-    <string name="privacy_policy_sharing_body">We use app data to show wallpapers, enable search and category browsing, save/share wallpapers, and improve app stability. We do not sell your personal data. We may rely on trusted services such as Firebase and Google services to deliver app functionality.</string>
+    <string name="privacy_policy_sharing_body">We use this data to run your account and sync your saved items, show wallpapers, show ads and improve the app. Account data is never sold or shared. Advertising and analytics data is shared with Google (AdMob and Firebase) for the purposes above. In the EEA, UK and Switzerland the app asks for your consent before showing personalised ads; you can change this in Ad privacy settings. You can reset your advertising ID or opt out of personalised ads in your phone\'s settings.</string>
     <string name="privacy_policy_security_title">Data Security</string>
-    <string name="privacy_policy_security_body">We use standard platform and service protections to reduce unauthorized access risk. No online system is fully secure, but we continuously review app behavior and dependencies for safety improvements.</string>
+    <string name="privacy_policy_security_body">All data is sent over encrypted connections (HTTPS). You can delete your account and saved items at any time from the You tab (Delete account) or at wallapp.shubhamy.in/delete-account. No online system is fully secure, but we continuously review app behaviour and dependencies for safety improvements.</string>
     <string name="privacy_policy_children_title">Children Privacy</string>
     <string name="privacy_policy_children_body">WallApp is not directed to children under 13. If you believe a child has provided personal information, please contact us so we can review and remove data if needed.</string>
     <string name="privacy_policy_updates_title">Policy Updates</string>
