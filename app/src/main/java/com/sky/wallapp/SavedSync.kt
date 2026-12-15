@@ -19,6 +19,7 @@ import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import androidx.core.content.edit
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -216,5 +217,71 @@ object SavedSync {
         FirebaseAuth.getInstance().signOut()
         runCatching { CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest()) }
         SavedRepository.replace(SavedStore.emptyState())
+    }
+
+    /** Outcome of [deleteAccount]. */
+    sealed interface DeleteResult {
+        data object Deleted : DeleteResult
+        data object Cancelled : DeleteResult
+        data class Failed(val message: String, val detail: String?) : DeleteResult
+    }
+
+    /**
+     * Permanently deletes the signed-in account: saved items at /users/{uid}, the member record at
+     * /members/{uid} and the Firebase Auth user. Firebase only deletes a user who signed in recently,
+     * so it confirms the Google account first, then deletes the data, then the user.
+     */
+    suspend fun deleteAccount(activity: Activity): DeleteResult {
+        val auth = FirebaseAuth.getInstance()
+        val user = auth.currentUser
+            ?: return DeleteResult.Failed(activity.getString(R.string.delete_account_failed), "Not signed in")
+        fun failed(reason: String, detail: String?): DeleteResult {
+            Log.w(TAG, "Account deletion failed ($reason): $detail")
+            AnalyticsTracker(FirebaseAnalytics.getInstance(activity))
+                .logEvent("delete_account_failed", mapOf("reason" to reason))
+            return DeleteResult.Failed(activity.getString(R.string.delete_account_failed), detail)
+        }
+        return try {
+            // 1. Confirm it's really them (and make the sign-in recent)
+            val option = GetSignInWithGoogleOption.Builder(activity.getString(R.string.default_web_client_id)).build()
+            val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+            val credential = CredentialManager.create(activity).getCredential(activity, request).credential
+            if (credential !is CustomCredential ||
+                credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+            ) {
+                return failed("credential_type", credential.type)
+            }
+            val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+            user.reauthenticate(GoogleAuthProvider.getCredential(idToken, null)).await()
+
+            // 2. Stop syncing (a pending write lands first, so it can't recreate the data afterwards)
+            val uid = user.uid
+            stop()?.let { flush ->
+                runCatching { withTimeoutOrNull(FLUSH_TIMEOUT_MS) { flush.await() } }
+                    .onFailure { if (it is CancellationException) throw it }
+            }
+
+            // 3. Delete the data while still signed in (the rules need auth.uid), then the user
+            val db = FirebaseDatabase.getInstance()
+            db.getReference("users").child(uid).removeValue().await()
+            db.getReference("members").child(uid).removeValue().await()
+            user.delete().await()
+
+            // 4. Clear this device
+            runCatching { CredentialManager.create(activity).clearCredentialState(ClearCredentialStateRequest()) }
+            activity.getSharedPreferences("wallapp_prefs", Context.MODE_PRIVATE)
+                .edit { remove("wallapp:member-seen:$uid") }
+            SavedRepository.replace(SavedStore.emptyState())
+            AnalyticsTracker(FirebaseAnalytics.getInstance(activity)).logEvent("delete_account")
+            DeleteResult.Deleted
+        } catch (e: GetCredentialCancellationException) {
+            DeleteResult.Cancelled
+        } catch (e: GetCredentialException) {
+            failed("credential", "${e.type}: ${e.message}")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed("firebase", "${e.javaClass.simpleName}: ${e.message}")
+        }
     }
 }

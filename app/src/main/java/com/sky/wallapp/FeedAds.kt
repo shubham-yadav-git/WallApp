@@ -42,7 +42,7 @@ class FeedAds(context: Context, private val adUnitId: String) {
 
     /** Loads ads if none are loaded yet or the current ones are close to expiring (~1 hour). */
     fun loadIfNeeded() {
-        if (!isEnabled || destroyed || isLoading) return
+        if (!isEnabled || destroyed || isLoading || !AdConsent.canRequestAds) return
         val isStale = SystemClock.elapsedRealtime() - loadedAt > AD_MAX_AGE_MS
         if (loadedAds.isNotEmpty() && !isStale) return
 

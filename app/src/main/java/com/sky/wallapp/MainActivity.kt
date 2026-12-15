@@ -35,7 +35,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.bumptech.glide.Glide
-import com.google.android.gms.ads.MobileAds
 import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -101,6 +100,7 @@ class MainActivity : AppCompatActivity(), FeedListener {
     private var saved = SavedStore.emptyState()
     private var account = SavedSync.Account()
     private var signingIn = false
+    private var deletingAccount = false
     private var updatingNotificationSubscription = false
     private var pendingNotificationPermission = false
 
@@ -219,10 +219,13 @@ class MainActivity : AppCompatActivity(), FeedListener {
         checkForAppUpdates()
 
         // Sponsored pins in the Home feed (native ads styled like wallpapers)
-        MobileAds.initialize(this) {}
         feedAds = FeedAds(this, getString(R.string.native_ad_unit_id))
         feedAds.onAdsChanged = { if (currentTab == Tab.HOME) render() }
-        feedAds.loadIfNeeded()
+        // Ads load only after the consent check (UMP); it starts the Mobile Ads SDK too
+        AdConsent.gather(this) {
+            feedAds.loadIfNeeded()
+            if (currentTab == Tab.YOU) renderProfile()
+        }
 
         SavedSync.init(this)
         WallpaperRepository.start(this)
@@ -984,6 +987,37 @@ class MainActivity : AppCompatActivity(), FeedListener {
         }
     }
 
+    private fun confirmDeleteAccount() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.delete_account_title)
+            .setMessage(R.string.delete_account_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.delete_account_confirm) { _, _ -> deleteAccount() }
+            .show()
+    }
+
+    private fun deleteAccount() {
+        if (deletingAccount) return
+        deletingAccount = true
+        binding.profile.accountDelete.isEnabled = false
+        lifecycleScope.launch {
+            val result = SavedSync.deleteAccount(this@MainActivity)
+            deletingAccount = false
+            binding.profile.accountDelete.isEnabled = true
+            when (result) {
+                SavedSync.DeleteResult.Deleted -> snackbar(getString(R.string.account_deleted))
+                SavedSync.DeleteResult.Cancelled -> Unit
+                is SavedSync.DeleteResult.Failed -> snackbar(result.message, getString(R.string.details)) {
+                    MaterialAlertDialogBuilder(this@MainActivity)
+                        .setTitle(R.string.delete_account_failed)
+                        .setMessage(result.detail ?: result.message)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show()
+                }
+            }
+        }
+    }
+
     private fun renderAccount() {
         val user = account.user
         binding.headerSignIn.isVisible = account.known && user == null
@@ -1011,6 +1045,8 @@ class MainActivity : AppCompatActivity(), FeedListener {
         val profile = binding.profile
         profile.accountGoogle.setOnClickListener { signIn() }
         profile.accountSignOut.setOnClickListener { signOut() }
+        profile.accountDelete.setOnClickListener { confirmDeleteAccount() }
+        profile.rowAdPrivacy.setOnClickListener { AdConsent.showPrivacyOptions(this) }
         profile.rowTheme.setOnClickListener { showThemeDialog() }
         profile.rowAutoWallpaper.setOnClickListener { handleAutoWallpaperAction() }
         profile.switchNotifications.setOnCheckedChangeListener { _, enabled ->
@@ -1097,6 +1133,8 @@ class MainActivity : AppCompatActivity(), FeedListener {
         profile.accountSignedOut.isVisible = account.known && user == null
         profile.accountSignedIn.isVisible = user != null
         profile.accountSignOut.isVisible = user != null
+        profile.accountDelete.isVisible = user != null
+        profile.rowAdPrivacy.isVisible = AdConsent.privacyOptionsRequired(this)
         if (user != null) {
             profile.accountName.text = user.displayName ?: getString(R.string.account)
             profile.accountEmail.text = user.email
