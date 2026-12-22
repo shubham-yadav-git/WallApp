@@ -344,6 +344,7 @@
                 android:textColor="@color/onSurface" />
 
             <TextView
+                android:id="@+id/auto_wallpaper_value"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/auto_wallpaper_subtitle"
@@ -363,10 +364,23 @@
     </LinearLayout>
 
     <TextView
+        android:id="@+id/row_auto_settings"
+        style="@style/Widget.App.SettingsRow"
+        android:drawableStart="@drawable/ic_edit_24"
+        android:text="@string/auto_wallpaper_settings" />
+
+    <TextView
         android:id="@+id/row_run_now"
         style="@style/Widget.App.SettingsRow"
         android:drawableStart="@drawable/ic_wallpaper_white_24dp"
         android:text="@string/auto_wallpaper_run_now" />
+
+    <!-- Android 13+: adds the "Next wallpaper" Quick Settings tile -->
+    <TextView
+        android:id="@+id/row_add_tile"
+        style="@style/Widget.App.SettingsRow"
+        android:drawableStart="@drawable/ic_add_24"
+        android:text="@string/tile_add" />
 
     <TextView
         android:layout_width="match_parent"

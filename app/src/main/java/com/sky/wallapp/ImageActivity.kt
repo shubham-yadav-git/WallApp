@@ -98,7 +98,7 @@ class ImageActivity : AppCompatActivity(), FeedListener {
 
     /** The preview finishes with RESULT_OK once a wallpaper was set. */
     private val setWallpaperLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK) onPositiveAction()
+        if (result.resultCode == RESULT_OK && !offerAutoWallpaper()) onPositiveAction()
     }
 
     /** System animations off ("Remove animations"): no crossfade, solid surfaces instead of glass. */
@@ -781,6 +781,16 @@ class ImageActivity : AppCompatActivity(), FeedListener {
             HapticFeedbackConstants.CONTEXT_CLICK
         }
         binding.root.performHapticFeedback(constant)
+    }
+
+    /** Once, after the first wallpaper set by hand: offers a new one every day. True when shown. */
+    private fun offerAutoWallpaper(): Boolean {
+        if (!AutoWallpaperManager.shouldOffer(this)) return false
+        analyticsTracker.logEvent("auto_wallpaper_offered")
+        snackbar(getString(R.string.auto_wallpaper_offer), getString(R.string.auto_wallpaper_turn_on)) {
+            AutoWallpaperSheet.show(this) { snackbar(getString(R.string.auto_wallpaper_enabled)) }
+        }
+        return true
     }
 
     /** Counts downloads / wallpaper sets and occasionally asks for a Play review. */

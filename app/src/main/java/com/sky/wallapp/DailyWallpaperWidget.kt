@@ -7,14 +7,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.hardware.display.DisplayManager
-import android.util.DisplayMetrics
-import android.view.Display
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.Toast
 import androidx.core.content.edit
-import androidx.core.graphics.scale
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -30,7 +26,6 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
-import kotlin.math.roundToInt
 
 /**
  * Home-screen widget: [WallpaperOfTheDay] with its title. Tapping it opens the close-up; "Set"
@@ -118,39 +113,13 @@ class DailyWidgetWorker(appContext: Context, params: WorkerParameters) : Corouti
                 .submit((metrics.widthPixels * 1.5f).toInt(), metrics.heightPixels)
                 .get()
             // One tap, no framing step: fill the screen with the centred crop (the preview's default)
-            val (screenW, screenH) = screenSize(context)
-            val filled = centreFill(bitmap, screenW, screenH)
-            WallpaperApplier.applyFitted(context, filled, android.app.WallpaperManager.FLAG_SYSTEM)
+            WallpaperApplier.applyFilled(context, bitmap, android.app.WallpaperManager.FLAG_SYSTEM)
             analytics.logEvent("set_wallpaper_home", mapOf("item_id" to image.key, "source" to "widget"))
             Result.success()
         } catch (e: Exception) {
             analytics.logEvent("set_wallpaper_failed", mapOf("error" to e.message, "source" to "widget"))
             if (runAttemptCount >= 2) Result.failure() else Result.retry()
         }
-    }
-
-    /** The physical screen, portrait (the wallpaper covers all of it). */
-    private fun screenSize(context: Context): Pair<Int, Int> {
-        val metrics = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(metrics)
-        return minOf(metrics.widthPixels, metrics.heightPixels) to maxOf(metrics.widthPixels, metrics.heightPixels)
-    }
-
-    private fun centreFill(bitmap: Bitmap, screenW: Int, screenH: Int): Bitmap {
-        val scale = CropMath.coverScale(screenW, screenH, bitmap.width, bitmap.height)
-        val crop = CropMath.visibleCrop(
-            scale, (screenW - bitmap.width * scale) / 2f, (screenH - bitmap.height * scale) / 2f,
-            screenW, screenH, bitmap.width, bitmap.height
-        )
-        val left = crop.left.roundToInt().coerceIn(0, bitmap.width - 1)
-        val top = crop.top.roundToInt().coerceIn(0, bitmap.height - 1)
-        val cut = Bitmap.createBitmap(
-            bitmap, left, top,
-            crop.width.roundToInt().coerceIn(1, bitmap.width - left),
-            crop.height.roundToInt().coerceIn(1, bitmap.height - top)
-        )
-        return cut.scale(screenW, screenH)
     }
 
     private fun openIntent(context: Context, key: String?): PendingIntent {

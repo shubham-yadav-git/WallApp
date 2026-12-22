@@ -7,8 +7,12 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.hardware.display.DisplayManager
 import android.os.Build
+import android.util.DisplayMetrics
+import android.view.Display
 import androidx.core.content.edit
+import androidx.core.graphics.scale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -62,6 +66,36 @@ object WallpaperApplier {
         } else {
             wallpaperManager.setBitmap(bitmap)
         }
+    }
+
+    /** Fills the whole screen with the centred part of [bitmap], without bars (no framing step). */
+    fun applyFilled(context: Context, bitmap: Bitmap, targetFlag: Int? = null) {
+        val (screenW, screenH) = screenSize(context)
+        applyFitted(context, centreFill(bitmap, screenW, screenH), targetFlag)
+    }
+
+    /** The physical screen, portrait (the wallpaper covers all of it). */
+    fun screenSize(context: Context): Pair<Int, Int> {
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(metrics)
+        return minOf(metrics.widthPixels, metrics.heightPixels) to maxOf(metrics.widthPixels, metrics.heightPixels)
+    }
+
+    private fun centreFill(bitmap: Bitmap, screenW: Int, screenH: Int): Bitmap {
+        val scale = CropMath.coverScale(screenW, screenH, bitmap.width, bitmap.height)
+        val crop = CropMath.visibleCrop(
+            scale, (screenW - bitmap.width * scale) / 2f, (screenH - bitmap.height * scale) / 2f,
+            screenW, screenH, bitmap.width, bitmap.height
+        )
+        val left = crop.left.roundToInt().coerceIn(0, bitmap.width - 1)
+        val top = crop.top.roundToInt().coerceIn(0, bitmap.height - 1)
+        val cut = Bitmap.createBitmap(
+            bitmap, left, top,
+            crop.width.roundToInt().coerceIn(1, bitmap.width - left),
+            crop.height.roundToInt().coerceIn(1, bitmap.height - top)
+        )
+        return cut.scale(screenW, screenH)
     }
 
     /** What [applyBitmap] would set for [displayMode], for the preview screen to show. */
