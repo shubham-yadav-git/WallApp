@@ -167,6 +167,8 @@ object SavedSync {
     /** Outcome of [signInWithGoogle]; [Failed.detail] is the raw error, shown behind "Details". */
     sealed interface SignInResult {
         data class Success(val name: String?) : SignInResult
+        /** The visitor closed the account picker; nothing went wrong. */
+        data object Cancelled : SignInResult
         data class Failed(val message: String, val detail: String?) : SignInResult
     }
 
@@ -194,8 +196,12 @@ object SavedSync {
             AnalyticsTracker(FirebaseAnalytics.getInstance(activity)).logEvent("login", mapOf("method" to "Google"))
             SignInResult.Success(user?.displayName ?: user?.email)
         } catch (e: GetCredentialCancellationException) {
-            // Also what Google returns when the app's SHA fingerprint isn't registered in Firebase
-            failed(R.string.sign_in_cancelled, "cancelled", "${e.type}: ${e.message}")
+            if (isSignInSetupError(e.message)) {
+                failed(R.string.sign_in_failed, "setup", "${e.type}: ${e.message}")
+            } else {
+                AnalyticsTracker(FirebaseAnalytics.getInstance(activity)).logEvent("login_cancelled")
+                SignInResult.Cancelled
+            }
         } catch (e: NoCredentialException) {
             failed(R.string.sign_in_no_account, "no_credential", "${e.type}: ${e.message}")
         } catch (e: GetCredentialException) {
@@ -285,3 +291,13 @@ object SavedSync {
         }
     }
 }
+
+/**
+ * Google also reports some real errors as "cancelled" (e.g. the app's SHA fingerprint isn't
+ * registered in Firebase). Those messages start with a status code, like "[16] Account reauth failed.";
+ * "[16] Cancelled by user." is still just the visitor closing the picker.
+ */
+internal fun isSignInSetupError(message: String?): Boolean =
+    message != null &&
+        Regex("^\\s*\\[\\d+]").containsMatchIn(message) &&
+        !Regex("cancell?ed by (the )?user", RegexOption.IGNORE_CASE).containsMatchIn(message)
