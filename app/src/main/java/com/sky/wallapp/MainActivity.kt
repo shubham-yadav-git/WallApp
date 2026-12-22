@@ -959,6 +959,7 @@ class MainActivity : AppCompatActivity(), FeedListener {
                 is SavedSync.SignInResult.Success -> snackbar(
                     result.name?.let { getString(R.string.signed_in_as, it) } ?: getString(R.string.signed_in)
                 )
+                SavedSync.SignInResult.Cancelled -> Unit
                 is SavedSync.SignInResult.Failed -> snackbar(result.message, getString(R.string.details)) {
                     MaterialAlertDialogBuilder(this@MainActivity)
                         .setTitle(R.string.sign_in_error_title)

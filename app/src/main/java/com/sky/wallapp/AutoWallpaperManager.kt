@@ -19,6 +19,8 @@ object AutoWallpaperManager {
     private const val KEY_LAST_KEY = "last_wallpaper_key"
     private const val WORK_NAME = "daily_auto_wallpaper"
     private const val RUN_NOW_WORK_NAME = "daily_auto_wallpaper_run_now"
+    /** How many favourites one run may go through when images turn out to be gone. */
+    private const val MAX_KEYS_PER_RUN = 5
 
     fun isEnabled(context: Context): Boolean {
         return prefs(context).getBoolean(KEY_ENABLED, false)
@@ -56,17 +58,19 @@ object AutoWallpaperManager {
         )
     }
 
-    /** Next favourite key to apply: the one after the last applied, wrapping round (newest first). */
-    fun pickNextFavoriteKey(context: Context): String? =
-        nextKey(SavedRepository.state.value.favorites.map { it.key }, prefs(context).getString(KEY_LAST_KEY, null))
+    /** Favourites to try on this run: the one after the last applied first, wrapping round (newest first). */
+    fun keysToTry(context: Context): List<String> =
+        rotation(SavedRepository.state.value.favorites.map { it.key }, prefs(context).getString(KEY_LAST_KEY, null))
+            .take(MAX_KEYS_PER_RUN)
 
-    /** Steps through [keys] in order after [last]; starts at the first when [last] is unknown or removed. */
-    internal fun nextKey(keys: List<String>, last: String?): String? {
-        if (keys.isEmpty()) return null
-        val index = keys.indexOf(last)
-        return keys[(index + 1) % keys.size]
+    /** [keys] in the order they come up after [last]; from the first when [last] is unknown or removed. */
+    internal fun rotation(keys: List<String>, last: String?): List<String> {
+        if (keys.isEmpty()) return emptyList()
+        val start = (keys.indexOf(last) + 1) % keys.size
+        return keys.drop(start) + keys.take(start)
     }
 
+    /** Moves the rotation past [key], whether it was applied or had to be skipped. */
     fun markApplied(context: Context, key: String) {
         prefs(context).edit { putString(KEY_LAST_KEY, key) }
     }

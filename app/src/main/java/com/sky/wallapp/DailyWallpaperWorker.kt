@@ -1,15 +1,29 @@
 package com.sky.wallapp
 
+import android.app.WallpaperManager
 import android.content.Context
+import android.graphics.Bitmap
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.HttpException
+import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
 import com.google.firebase.analytics.FirebaseAnalytics
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Applies the next favourite as the home screen wallpaper (daily auto wallpaper). */
+/**
+ * Applies the next favourite as the home screen wallpaper (daily auto wallpaper).
+ *
+ * A favourite whose image is gone is skipped at once and the next one is tried. Anything else
+ * (offline, timeout) is retried later; after the last attempt the rotation moves on, so one bad
+ * image can't block it for good. `auto_wallpaper_failed` is logged once per run, when it gives up.
+ */
 class DailyWallpaperWorker(
     appContext: Context,
     params: WorkerParameters
@@ -21,38 +35,82 @@ class DailyWallpaperWorker(
         val context = applicationContext
         if (!AutoWallpaperManager.isEnabled(context)) return@withContext Result.success()
 
-        SavedRepository.init(context)
-        val key = AutoWallpaperManager.pickNextFavoriteKey(context)
-        if (key == null) {
-            analyticsTracker.logEvent("auto_wallpaper_skipped", mapOf("reason" to "no_favorites"))
+        val wallpaperManager = WallpaperManager.getInstance(context)
+        if (!wallpaperManager.isWallpaperSupported || !wallpaperManager.isSetWallpaperAllowed) {
+            skipped("not_allowed")
             return@withContext Result.success()
         }
 
-        try {
-            val image = WallpaperRepository.lookup(context, key)
-            val url = image?.let(ImageUrls::originalUrl)
-            if (url == null) {
-                // Deleted wallpaper: move on to the next favourite tomorrow
-                AutoWallpaperManager.markApplied(context, key)
-                analyticsTracker.logEvent("auto_wallpaper_skipped", mapOf("reason" to "missing_image"))
-                return@withContext Result.success()
-            }
-
-            val metrics = context.resources.displayMetrics
-            val bitmap = Glide.with(context)
-                .asBitmap()
-                .load(url)
-                .downsample(DownsampleStrategy.CENTER_OUTSIDE)
-                .submit((metrics.widthPixels * 1.5f).toInt(), metrics.heightPixels)
-                .get()
-
-            WallpaperApplier.applyBitmap(context, bitmap, android.app.WallpaperManager.FLAG_SYSTEM)
-            AutoWallpaperManager.markApplied(context, key)
-            analyticsTracker.logEvent("auto_wallpaper_applied", mapOf("item_id" to key, "source" to "favorites"))
-            Result.success()
-        } catch (e: Exception) {
-            analyticsTracker.logEvent("auto_wallpaper_failed", mapOf("error" to e.message.orEmpty().take(100)))
-            if (runAttemptCount >= 3) Result.failure() else Result.retry()
+        SavedRepository.init(context)
+        val keys = AutoWallpaperManager.keysToTry(context)
+        if (keys.isEmpty()) {
+            skipped("no_favorites")
+            return@withContext Result.success()
         }
+
+        for (key in keys) {
+            try {
+                val image = WallpaperRepository.lookup(context, key)
+                val url = image?.let(ImageUrls::originalUrl)
+                if (url == null) {
+                    AutoWallpaperManager.markApplied(context, key)
+                    skipped("missing_image")
+                    continue
+                }
+                val bitmap = loadBitmap(context, url)
+                WallpaperApplier.applyBitmap(context, bitmap, WallpaperManager.FLAG_SYSTEM)
+                AutoWallpaperManager.markApplied(context, key)
+                analyticsTracker.logEvent("auto_wallpaper_applied", mapOf("item_id" to key, "source" to "favorites"))
+                return@withContext Result.success()
+            } catch (e: CancellationException) {
+                throw e // stopped by the system or turned off: not a failure
+            } catch (e: Exception) {
+                val cause = rootCause(e)
+                Log.w(TAG, "Couldn't apply $key (attempt $runAttemptCount)", e)
+                if (isImageGone(cause)) {
+                    AutoWallpaperManager.markApplied(context, key)
+                    skipped("image_gone")
+                    continue
+                }
+                if (runAttemptCount < MAX_RETRIES) return@withContext Result.retry()
+
+                AutoWallpaperManager.markApplied(context, key)
+                analyticsTracker.logEvent(
+                    "auto_wallpaper_failed",
+                    mapOf("item_id" to key, "error" to "${cause.javaClass.simpleName}: ${cause.message}")
+                )
+                return@withContext Result.failure()
+            }
+        }
+        Result.success() // every favourite tried was gone; the next run carries on after them
+    }
+
+    private fun loadBitmap(context: Context, url: String): Bitmap {
+        val metrics = context.resources.displayMetrics
+        return Glide.with(context)
+            .asBitmap()
+            .load(url)
+            .downsample(DownsampleStrategy.CENTER_OUTSIDE)
+            .submit((metrics.widthPixels * 1.5f).toInt(), metrics.heightPixels)
+            .get(LOAD_TIMEOUT_S, TimeUnit.SECONDS)
+    }
+
+    private fun skipped(reason: String) =
+        analyticsTracker.logEvent("auto_wallpaper_skipped", mapOf("reason" to reason))
+
+    internal companion object {
+        private const val TAG = "DailyWallpaperWorker"
+        private const val MAX_RETRIES = 3
+        private const val LOAD_TIMEOUT_S = 90L
+
+        /** What actually went wrong: Glide wraps it in "Failed to load resource". */
+        fun rootCause(error: Throwable): Throwable {
+            val inner = if (error is ExecutionException) error.cause ?: error else error
+            return (inner as? GlideException)?.rootCauses?.firstOrNull() ?: inner
+        }
+
+        /** The server says the image doesn't exist, so trying again won't help. */
+        fun isImageGone(cause: Throwable): Boolean =
+            cause is HttpException && (cause.statusCode == 404 || cause.statusCode == 410)
     }
 }
