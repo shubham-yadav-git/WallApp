@@ -78,6 +78,19 @@ class CropImageView @JvmOverloads constructor(
         reset()
     }
 
+    /** Shows the same picture at another resolution (a blurred copy), keeping the framing. */
+    fun swapImage(bm: Bitmap) {
+        val old = bitmap
+        if (old == null || width == 0 || height == 0) return setImageBitmap(bm)
+        zoomAnimator?.cancel()
+        val (x, y) = tx to ty
+        val shownWidth = old.width * scale
+        bitmap = bm
+        super.setImageBitmap(bm)
+        scale = CropMath.clampScale(shownWidth / bm.width, coverScale())
+        moveTo(x, y)
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         reset()

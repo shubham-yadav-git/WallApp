@@ -19,15 +19,32 @@
     <string name="action_auto_wallpaper_enable">Enable daily auto wallpaper</string>
     <string name="action_auto_wallpaper_disable">Disable daily auto wallpaper</string>
     
-    <string name="auto_wallpaper_title">Daily auto wallpaper</string>
-    <string name="auto_wallpaper_message">Automatically change your home screen wallpaper every day using your favorite wallpapers.</string>
-    <string name="auto_wallpaper_enable">Enable</string>
+    <string name="auto_wallpaper_title">Auto wallpaper</string>
     <string name="auto_wallpaper_disable">Disable</string>
-    <string name="auto_wallpaper_requires_favorites">Add at least one favorite wallpaper before enabling daily auto wallpaper.</string>
-    <string name="auto_wallpaper_enabled">Daily auto wallpaper enabled.</string>
-    <string name="auto_wallpaper_disabled">Daily auto wallpaper disabled.</string>
+    <string name="auto_wallpaper_enabled">Auto wallpaper is on. Setting your first one…</string>
+    <string name="auto_wallpaper_disabled">Auto wallpaper is off.</string>
+    <string name="auto_wallpaper_settings">Auto wallpaper settings</string>
+    <string name="auto_wallpaper_turn_on">Turn on</string>
+    <string name="auto_wallpaper_save">Save</string>
+    <string name="auto_wallpaper_saved">Saved. Changing your wallpaper…</string>
+    <string name="auto_wallpaper_changing">Changing your wallpaper…</string>
+    <string name="auto_wallpaper_offer">Want a new wallpaper every day?</string>
+    <string name="auto_source_title">Choose from</string>
+    <string name="auto_source_favorites">My favourites</string>
+    <string name="auto_source_interests">My interests</string>
+    <string name="auto_source_popular">Surprise me</string>
+    <string name="auto_target_title">Change</string>
+    <string name="auto_target_home">Home screen</string>
+    <string name="auto_target_lock">Lock screen</string>
+    <string name="auto_target_both">Home and lock screen</string>
+    <string name="auto_day_night">Light by day, dark by night</string>
+    <!-- Source, then how often: "My favourites, every day" -->
+    <string name="auto_summary_daily">%1$s, every day</string>
+    <string name="auto_summary_day_night">%1$s, light by day and dark by night</string>
+    <string name="tile_next_wallpaper">Next wallpaper</string>
+    <string name="tile_add">Add a Next wallpaper button to Quick Settings</string>
+    <string name="tile_added">Added. Swipe down from the top and tap Next wallpaper.</string>
     <string name="auto_wallpaper_run_now">Change wallpaper now</string>
-    <string name="auto_wallpaper_run_now_queued">Auto wallpaper update queued.</string>
     <string name="sort_favorites_title">Sort favorites</string>
     <string name="sort_recent">Recent</string>
     <string name="sort_alphabetical">A-Z</string>
@@ -71,7 +88,7 @@
     <string name="download">Download</string>
     <string name="settings_section_wallpaper">Wallpaper</string>
     <string name="settings_section_app">App</string>
-    <string name="auto_wallpaper_subtitle">Rotate through your saved wallpapers every day</string>
+    <string name="auto_wallpaper_subtitle">A new wallpaper every day, by itself</string>
     <string name="check_for_updates">Check for updates</string>
     <string name="wallpaper_notifications">Wallpaper updates</string>
     <string name="wallpaper_notifications_subtitle">Get occasional news about new wallpaper collections</string>
@@ -243,6 +260,8 @@
     <string name="preview_mode_scroll">Scrolling</string>
     <string name="preview_hint_fill">Pinch to zoom, drag to move · tap to see it without controls</string>
     <string name="preview_hint_fixed">Tap the wallpaper to see it without controls</string>
+    <string name="preview_blur">Blur</string>
+    <string name="preview_dim">Dim</string>
     <string name="preview_set_on">Set on</string>
     <string name="preview_target_home">Home</string>
     <string name="preview_target_lock">Lock</string>

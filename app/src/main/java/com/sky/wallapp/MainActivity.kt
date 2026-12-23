@@ -1054,7 +1054,17 @@ class MainActivity : AppCompatActivity(), FeedListener {
             if (updatingNotificationSubscription) return@setOnCheckedChangeListener
             if (enabled) enableWallpaperNotifications() else disableWallpaperNotifications()
         }
+        profile.rowAutoSettings.setOnClickListener { showAutoWallpaperSheet() }
         profile.rowRunNow.setOnClickListener { runAutoWallpaperNow() }
+        profile.rowAddTile.isVisible = NextWallpaperTile.canRequest
+        profile.rowAddTile.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                NextWallpaperTile.request(this) {
+                    analyticsTracker.logEvent("tile_added")
+                    snackbar(getString(R.string.tile_added))
+                }
+            }
+        }
         profile.rowDailyNotification.setOnClickListener {
             if (DailyNotification.isEnabled(this)) {
                 DailyNotification.disable(this)
@@ -1158,6 +1168,8 @@ class MainActivity : AppCompatActivity(), FeedListener {
         val autoEnabled = AutoWallpaperManager.isEnabled(this)
         profile.switchAutoWallpaper.isChecked = autoEnabled
         profile.rowRunNow.isVisible = autoEnabled
+        profile.rowAutoSettings.isVisible = autoEnabled
+        profile.autoWallpaperValue.text = if (autoEnabled) autoWallpaperSummary() else getString(R.string.auto_wallpaper_subtitle)
         profile.switchDailyNotification.isChecked = DailyNotification.isEnabled(this)
         profile.interestsValue.text = interests
             .mapNotNull { path -> repo.categories.firstOrNull { it.path == path }?.name }
@@ -1294,36 +1306,37 @@ class MainActivity : AppCompatActivity(), FeedListener {
             return
         }
 
-        if (!AutoWallpaperManager.hasEligibleFavorites()) {
-            MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.auto_wallpaper_title)
-                .setMessage(R.string.auto_wallpaper_requires_favorites)
-                .setPositiveButton(android.R.string.ok, null)
-                .show()
-            return
-        }
+        showAutoWallpaperSheet()
+    }
 
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.auto_wallpaper_title)
-            .setMessage(R.string.auto_wallpaper_message)
-            .setPositiveButton(R.string.auto_wallpaper_enable) { _, _ ->
-                AutoWallpaperManager.enable(this)
-                analyticsTracker.logEvent("auto_wallpaper_enabled")
-                renderProfile()
-                Toast.makeText(this, getString(R.string.auto_wallpaper_enabled), Toast.LENGTH_SHORT).show()
+    private fun showAutoWallpaperSheet() {
+        val wasEnabled = AutoWallpaperManager.isEnabled(this)
+        AutoWallpaperSheet.show(this) {
+            renderProfile()
+            snackbar(getString(if (wasEnabled) R.string.auto_wallpaper_saved else R.string.auto_wallpaper_enabled))
+        }
+    }
+
+    /** "My interests, every day". */
+    private fun autoWallpaperSummary(): String {
+        val settings = AutoWallpaperManager.settings(this)
+        val source = AutoWallpaperPicker.effectiveSource(
+            settings.source, SavedRepository.state.value.favorites.isNotEmpty(), interests.isNotEmpty()
+        )
+        val name = getString(
+            when (source) {
+                AutoSource.FAVORITES -> R.string.auto_source_favorites
+                AutoSource.INTERESTS -> R.string.auto_source_interests
+                AutoSource.POPULAR -> R.string.auto_source_popular
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        )
+        return getString(if (settings.dayNight) R.string.auto_summary_day_night else R.string.auto_summary_daily, name)
     }
 
     private fun runAutoWallpaperNow() {
-        if (!AutoWallpaperManager.hasEligibleFavorites()) {
-            Toast.makeText(this, getString(R.string.auto_wallpaper_requires_favorites), Toast.LENGTH_SHORT).show()
-            return
-        }
         AutoWallpaperManager.runNow(this)
         analyticsTracker.logEvent("auto_wallpaper_run_now_requested")
-        Toast.makeText(this, getString(R.string.auto_wallpaper_run_now_queued), Toast.LENGTH_SHORT).show()
+        snackbar(getString(R.string.auto_wallpaper_changing))
     }
 
     private fun playStoreUrl() = "https://play.google.com/store/apps/details?id=$packageName"

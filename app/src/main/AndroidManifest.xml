@@ -88,6 +88,17 @@
                 android:resource="@xml/daily_wallpaper_widget_info" />
         </receiver>
 
+        <service
+            android:name="com.sky.wallapp.NextWallpaperTile"
+            android:exported="true"
+            android:icon="@drawable/ic_wallpaper_white_24dp"
+            android:label="@string/tile_next_wallpaper"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
