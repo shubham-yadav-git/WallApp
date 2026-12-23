@@ -14,6 +14,7 @@ class WallpaperEffectsTest {
     fun `slider ends map to none and full`() {
         assertEquals(0, WallpaperEffects.blurRadius(0))
         assertEquals(1, WallpaperEffects.blurRadius(1))
+        assertEquals(6, WallpaperEffects.blurRadius(50))
         assertEquals(22, WallpaperEffects.blurRadius(100))
         assertEquals(1f, WallpaperEffects.brightness(0), 0f)
         assertEquals(0.25f, WallpaperEffects.brightness(100), 0.001f)

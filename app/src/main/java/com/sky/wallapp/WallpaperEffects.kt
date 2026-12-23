@@ -20,8 +20,11 @@ object WallpaperEffects {
     private const val MAX_RADIUS = 22
     private const val MAX_DIM = 0.75f
 
-    /** Blur radius on the working copy for a 0–100 slider; 0 is off. */
-    fun blurRadius(percent: Int): Int = ceil(percent.coerceIn(0, 100) / 100f * MAX_RADIUS).toInt()
+    /** Blur radius on the working copy for a 0–100 slider; 0 is off. Squared: finer steps at the light end. */
+    fun blurRadius(percent: Int): Int {
+        val amount = percent.coerceIn(0, 100) / 100f
+        return ceil(amount * amount * MAX_RADIUS).toInt()
+    }
 
     /** How much of the light is left for a 0–100 slider; never fully black. */
     fun brightness(dimPercent: Int): Float = 1f - dimPercent.coerceIn(0, 100) / 100f * MAX_DIM
