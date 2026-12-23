@@ -72,13 +72,10 @@ object AutoWallpaperManager {
         runNow(context)
     }
 
-    /** True once: after the visitor first sets a wallpaper by hand (and auto wallpaper is off). */
-    fun shouldOffer(context: Context): Boolean {
-        val prefs = prefs(context)
-        if (isEnabled(context) || prefs.getBoolean(KEY_OFFERED, false)) return false
-        prefs.edit { putBoolean(KEY_OFFERED, true) }
-        return true
-    }
+    /** True until it has been offered once, while auto wallpaper is off. */
+    fun canOffer(context: Context): Boolean = !isEnabled(context) && !prefs(context).getBoolean(KEY_OFFERED, false)
+
+    fun markOffered(context: Context) = prefs(context).edit { putBoolean(KEY_OFFERED, true) }
 
     fun disable(context: Context) {
         prefs(context).edit { putBoolean(KEY_ENABLED, false) }

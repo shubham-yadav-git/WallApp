@@ -98,8 +98,16 @@ class ImageActivity : AppCompatActivity(), FeedListener {
 
     /** The preview finishes with RESULT_OK once a wallpaper was set. */
     private val setWallpaperLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == RESULT_OK && !offerAutoWallpaper()) onPositiveAction()
+        if (result.resultCode != RESULT_OK) return@registerForActivityResult
+        if (AutoWallpaperManager.canOffer(this)) offerPending = true else onPositiveAction()
     }
+
+    /**
+     * The auto wallpaper offer is still to be shown or on screen. Kept in the saved state: a new
+     * wallpaper changes the system colours, which recreates this activity and would lose the offer.
+     */
+    private var offerPending = false
+    private val offerRunnable = Runnable { offerAutoWallpaper() }
 
     /** System animations off ("Remove animations"): no crossfade, solid surfaces instead of glass. */
     private val reduceEffects by lazy {
@@ -143,6 +151,7 @@ class ImageActivity : AppCompatActivity(), FeedListener {
 
         val session = WallpaperSwipeSession.getSession(intent.getStringExtra(EXTRA_SWIPE_SESSION_ID))
         val restoredKey = savedInstanceState?.getString(STATE_KEY)
+        offerPending = savedInstanceState?.getBoolean(STATE_OFFER) ?: false
         if (session != null && session.items.isNotEmpty()) {
             val startIndex = restoredKey?.let { key -> session.items.indexOfFirst { it.key == key }.takeIf { it >= 0 } }
                 ?: intent.getIntExtra(EXTRA_SWIPE_INDEX, 0).coerceIn(0, session.items.lastIndex)
@@ -783,14 +792,32 @@ class ImageActivity : AppCompatActivity(), FeedListener {
         binding.root.performHapticFeedback(constant)
     }
 
-    /** Once, after the first wallpaper set by hand: offers a new one every day. True when shown. */
-    private fun offerAutoWallpaper(): Boolean {
-        if (!AutoWallpaperManager.shouldOffer(this)) return false
+    /** Once, after the first wallpaper set by hand: offers a new one every day. */
+    private fun offerAutoWallpaper() {
+        if (!offerPending) return
+        AutoWallpaperManager.markOffered(this)
         analyticsTracker.logEvent("auto_wallpaper_offered")
-        snackbar(getString(R.string.auto_wallpaper_offer), getString(R.string.auto_wallpaper_turn_on)) {
-            AutoWallpaperSheet.show(this) { snackbar(getString(R.string.auto_wallpaper_enabled)) }
-        }
-        return true
+        Snackbar.make(binding.root, R.string.auto_wallpaper_offer, OFFER_DURATION_MS)
+            .setAction(R.string.auto_wallpaper_turn_on) {
+                AutoWallpaperSheet.show(this) { snackbar(getString(R.string.auto_wallpaper_enabled)) }
+            }
+            .addCallback(object : Snackbar.Callback() {
+                override fun onDismissed(transientBottomBar: Snackbar?, event: Int) {
+                    offerPending = false
+                }
+            })
+            .show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Give a colour change time to recreate the activity first
+        if (offerPending) binding.root.postDelayed(offerRunnable, OFFER_DELAY_MS)
+    }
+
+    override fun onPause() {
+        binding.root.removeCallbacks(offerRunnable)
+        super.onPause()
     }
 
     /** Counts downloads / wallpaper sets and occasionally asks for a Play review. */
@@ -813,6 +840,7 @@ class ImageActivity : AppCompatActivity(), FeedListener {
 
     override fun onSaveInstanceState(outState: Bundle) {
         viewer?.image?.key?.let { outState.putString(STATE_KEY, it) }
+        outState.putBoolean(STATE_OFFER, offerPending)
         super.onSaveInstanceState(outState)
     }
 
@@ -835,6 +863,9 @@ class ImageActivity : AppCompatActivity(), FeedListener {
 
         private const val WRITE_EXTERNAL_STORAGE_CODE = 1
         private const val STATE_KEY = "state_key"
+        private const val STATE_OFFER = "auto_wallpaper_offer"
+        private const val OFFER_DELAY_MS = 1200L
+        private const val OFFER_DURATION_MS = 8000
         private const val PREFS_REVIEW = "review_prompt_prefs"
         private const val KEY_POSITIVE_ACTION_COUNT = "positive_action_count"
         private const val KEY_LAST_REVIEW_REQUEST_TIME = "last_review_request_time"
