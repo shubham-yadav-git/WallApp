@@ -6,5 +6,5 @@ All project instructions for agents live in AGENTS.md — read it first.
 
 ## Claude Code specifics
 
-- Never `git push` to `master` without an explicit request: it triggers a Play Store internal-track deploy.
+- Never `git push` to `master` without an explicit request: with a new `versionCode` it releases to Production at 20%.
 - Verify changes with `./gradlew assembleDebug` before reporting work as done.

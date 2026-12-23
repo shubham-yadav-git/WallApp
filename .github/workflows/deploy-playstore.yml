@@ -17,9 +17,33 @@ on:
           - beta
           - production
 
+permissions:
+  contents: read
+
+# One Play edit at a time (shared with rollout.yml)
+concurrency:
+  group: google-play
+  cancel-in-progress: false
+
 jobs:
+  # Merges that don't bump versionCode release nothing
+  check:
+    name: Is this a new version?
+    runs-on: ubuntu-latest
+    outputs:
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet google-auth requests
+      - id: version
+        run: python3 scripts/play_release.py check
+        env:
+          PLAY_KEY: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
+
   deploy:
     name: Deploy to Play Store
+    needs: check
+    if: needs.check.outputs.new == 'true'
     runs-on: ubuntu-latest
     
     steps:
@@ -47,6 +71,8 @@ jobs:
           java-version: '21'
           distribution: 'jetbrains'
           cache: gradle
+        env:
+          GITHUB_TOKEN: ${{ github.token }}  # avoids the download rate limit
       
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
@@ -135,3 +161,16 @@ jobs:
         run: |
           rm -f $GITHUB_WORKSPACE/keystore.jks
           rm -f $GITHUB_WORKSPACE/service-account.json
+
+  # Separate job, so a failure here can be re-run without uploading again
+  production:
+    name: Start Production rollout at 20%
+    needs: deploy
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet google-auth requests
+      - run: python3 scripts/play_release.py start
+        env:
+          PLAY_KEY: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
