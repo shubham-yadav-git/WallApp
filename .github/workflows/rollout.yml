@@ -1,0 +1,40 @@
+name: Production rollout
+
+# Raises a running 20% rollout to everyone when no new crash or freeze shows up.
+# To stop it: halt the rollout in Play Console, or disable this workflow in the Actions tab.
+on:
+  schedule:
+    - cron: '47 5 * * *'  # 11:17 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: google-play
+  cancel-in-progress: false
+
+jobs:
+  advance:
+    name: Check and raise
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: pip install --quiet google-auth requests
+      - id: rollout
+        run: python3 scripts/play_release.py advance
+        env:
+          PLAY_KEY: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
+      - name: Tell the owner the rollout is on hold
+        if: steps.rollout.outputs.action == 'hold'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Rollout on hold: ${{ steps.rollout.outputs.name }}"
+        run: |
+          open=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --json title --jq '.[].title')
+          grep -qxF "$TITLE" <<< "$open" || gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" \
+            --assignee "$GITHUB_REPOSITORY_OWNER" \
+            --body "A crash or freeze first appeared in this version, so it stays at its current rollout. See Play Console → Android vitals → Crashes and ANRs."

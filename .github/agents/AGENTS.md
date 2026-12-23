@@ -50,7 +50,9 @@ can enable a daily auto-wallpaper rotation from favorites.
 
 ## ⚠️ Release & deployment rules
 
-- **Every push to `master` deploys to Play Store.** Do not push to `master` without explicit request.
+- **A push to `master` with a new `versionCode` reaches real users:** internal testing, then Production at 20%, without another approval. Do not push to `master` without explicit request.
+- Without a new `versionCode` nothing is released.
+- `rollout.yml` raises 20% to 100% after 3 days (8 if Play shows no usage data) when no crash or ANR is new in that version; otherwise it stays put and opens an issue. Logic: `scripts/play_release.py`. The repo is public: never log crash details or user numbers.
 - Always bump `versionCode` in `app/build.gradle` for every release.
 - **Always update release notes** in `distribution/whatsnew/whatsnew-en-US` before pushing to `master`.
 - Work on branches and open PRs; `build-check.yml` runs on PRs.

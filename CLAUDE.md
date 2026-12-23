@@ -4,7 +4,7 @@
 
 ## Autonomous workflow
 
-- Work on a `feat/*` or `fix/*` branch; open a PR with `gh pr create`. Never merge to `master` (it deploys to Play).
+- Work on a `feat/*` or `fix/*` branch; open a PR with `gh pr create`. Never merge to `master` (a new `versionCode` there goes to Production).
 - Done means: `./gradlew assembleDebug testDebugUnitTest lintDebug` passes, and UI changes are checked on the emulator in dark and light mode.
 - Emulator: other sessions on this machine also run emulators, so use your own AVD on your own port and pass
   `-s emulator-<port>` to every adb command (plain `adb` picks whichever device is attached). For WallApp:
