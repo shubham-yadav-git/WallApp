@@ -32,43 +32,11 @@ class AmbientBlur(private val background: Int, private val opacity: Float) : Bit
         Canvas(out).drawBitmap(toTransform, null, Rect(0, 0, w, h), paint)
 
         val pixels = IntArray(w * h)
-        val scratch = IntArray(w * h)
         out.getPixels(pixels, 0, w, 0, 0, w, h)
-        val radius = (w * BLUR_FRACTION).roundToInt().coerceAtLeast(1)
-        repeat(BLUR_PASSES) { // three box blurs ≈ a gaussian
-            boxBlur(pixels, scratch, w, h, radius, horizontal = true)
-            boxBlur(scratch, pixels, w, h, radius, horizontal = false)
-        }
+        BoxBlur.blur(pixels, w, h, (w * BLUR_FRACTION).roundToInt().coerceAtLeast(1))
         blendOver(pixels)
         out.setPixels(pixels, 0, w, 0, 0, w, h)
         return out
-    }
-
-    private fun boxBlur(src: IntArray, dst: IntArray, w: Int, h: Int, r: Int, horizontal: Boolean) {
-        val lines = if (horizontal) h else w
-        val length = if (horizontal) w else h
-        val window = 2 * r + 1
-        for (line in 0 until lines) {
-            fun at(i: Int): Int {
-                val c = i.coerceIn(0, length - 1) // edges repeat
-                return if (horizontal) line * w + c else c * w + line
-            }
-            var red = 0
-            var green = 0
-            var blue = 0
-            for (i in -r..r) {
-                val p = src[at(i)]
-                red += Color.red(p); green += Color.green(p); blue += Color.blue(p)
-            }
-            for (i in 0 until length) {
-                dst[at(i)] = Color.rgb(red / window, green / window, blue / window)
-                val add = src[at(i + r + 1)]
-                val remove = src[at(i - r)]
-                red += Color.red(add) - Color.red(remove)
-                green += Color.green(add) - Color.green(remove)
-                blue += Color.blue(add) - Color.blue(remove)
-            }
-        }
     }
 
     private fun blendOver(pixels: IntArray) {
@@ -100,6 +68,5 @@ class AmbientBlur(private val background: Int, private val opacity: Float) : Bit
         val ID = "com.sky.wallapp.AmbientBlur.v1".toByteArray()
         const val SATURATION = 1.5f
         const val BLUR_FRACTION = 0.07f // of the width, ~ the website's 70px on a full-size image
-        const val BLUR_PASSES = 3
     }
 }

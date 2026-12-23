@@ -30,6 +30,7 @@ import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.sky.wallapp.databinding.ActivityWallpaperPreviewBinding
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
@@ -39,6 +40,7 @@ import kotlin.math.roundToInt
  * Set as wallpaper: shows the wallpaper exactly as the screen will, under a stand-in lock or home
  * screen. In Fill screen the user frames it (pinch, drag, double-tap) and that crop is set as is;
  * Fit whole image and Scrolling show and set what [WallpaperApplier] prepares for those modes.
+ * Blur and Dim ([WallpaperEffects]) work in every mode; they start at none for each wallpaper.
  */
 class WallpaperPreviewActivity : AppCompatActivity() {
 
@@ -48,8 +50,14 @@ class WallpaperPreviewActivity : AppCompatActivity() {
     private lateinit var analyticsTracker: AnalyticsTracker
 
     private var source: Bitmap? = null
-    /** The Fit / Scrolling bitmap on screen (owned here, unlike [source]). */
-    private var prepared: Bitmap? = null
+    /** The sharp picture for the current mode: [source] or the prepared Fit / Scrolling bitmap. */
+    private var base: Bitmap? = null
+    /** What the crop view shows: [base], or its blurred copy with [shownRadius]. */
+    private var shown: Bitmap? = null
+    private var shownRadius = 0
+    private var blurJob: Job? = null
+    private var blur = 0
+    private var dim = 0
     private var mode = Mode.FILL
     private var applying = false
 
@@ -62,6 +70,8 @@ class WallpaperPreviewActivity : AppCompatActivity() {
 
         mode = savedInstanceState?.getString(STATE_MODE)?.let { runCatching { Mode.valueOf(it) }.getOrNull() }
             ?: savedMode()
+        blur = savedInstanceState?.getInt(STATE_BLUR) ?: 0
+        dim = savedInstanceState?.getInt(STATE_DIM) ?: 0
         applyInsets()
         fitFrameToScreenShape()
         buildHomeDock()
@@ -72,6 +82,8 @@ class WallpaperPreviewActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_MODE, mode.name)
+        outState.putInt(STATE_BLUR, blur)
+        outState.putInt(STATE_DIM, dim)
     }
 
     // ── Setup ───────────────────────────────────────────────────────────────────
@@ -157,6 +169,18 @@ class WallpaperPreviewActivity : AppCompatActivity() {
             showMode()
         }
 
+        binding.sliderBlur.value = blur.toFloat()
+        binding.sliderBlur.addOnChangeListener { _, value, _ ->
+            blur = value.roundToInt()
+            updateBlur()
+        }
+        binding.sliderDim.value = dim.toFloat()
+        binding.sliderDim.addOnChangeListener { _, value, _ ->
+            dim = value.roundToInt()
+            binding.cropView.colorFilter = WallpaperEffects.dimFilter(dim)
+        }
+        binding.cropView.colorFilter = WallpaperEffects.dimFilter(dim)
+
         binding.btnSetHome.setOnClickListener { apply(WallpaperManager.FLAG_SYSTEM, "set_wallpaper_home", R.string.wallpaper_home_success) }
         binding.btnSetLock.setOnClickListener { apply(WallpaperManager.FLAG_LOCK, "set_wallpaper_lock", R.string.wallpaper_lock_success) }
         binding.btnSetBoth.setOnClickListener { apply(null, "set_wallpaper_both", R.string.wallpaper_both_success) }
@@ -190,6 +214,7 @@ class WallpaperPreviewActivity : AppCompatActivity() {
                     // Room to zoom in a little without going soft; RGB_565 halves the memory
                     Glide.with(applicationContext).asBitmap().load(url)
                         .format(DecodeFormat.PREFER_RGB_565)
+                        .disallowHardwareConfig() // its pixels are read and redrawn here
                         .downsample(DownsampleStrategy.CENTER_OUTSIDE)
                         .submit((screenW * SOURCE_HEADROOM).roundToInt(), (screenH * SOURCE_HEADROOM).roundToInt())
                         .get()
@@ -212,22 +237,42 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         val bitmap = source ?: return
         binding.hint.setText(if (mode == Mode.FILL) R.string.preview_hint_fill else R.string.preview_hint_fixed)
         binding.cropView.croppable = mode == Mode.FILL
-        val shown = when (mode) {
+        val picture = when (mode) {
             Mode.FILL -> bitmap
             Mode.FIT -> WallpaperApplier.preview(this, bitmap, WallpaperApplier.DisplayMode.FIXED)
             Mode.SCROLL -> WallpaperApplier.preview(this, bitmap, WallpaperApplier.DisplayMode.SCROLLABLE)
         }
-        binding.cropView.setImageBitmap(shown)
-        prepared?.takeIf { it !== shown && it !== bitmap }?.recycle()
-        prepared = shown.takeIf { it !== bitmap }
+        // The previous bitmap isn't recycled here: a blur may still be reading it
+        base = picture
+        shown = picture
+        shownRadius = 0
+        binding.cropView.setImageBitmap(picture)
+        updateBlur()
+    }
+
+    /** Catches the picture up with the slider, one blur at a time (skipping values passed over). */
+    private fun updateBlur() {
+        if (blurJob?.isActive == true) return // it picks up the new value itself
+        blurJob = lifecycleScope.launch {
+            while (true) {
+                val picture = base ?: return@launch
+                val radius = WallpaperEffects.blurRadius(blur)
+                if (radius == shownRadius) return@launch
+                val result = if (radius == 0) picture else withContext(Dispatchers.Default) {
+                    WallpaperEffects.blurred(picture, radius)
+                }
+                if (picture !== base) continue // the mode changed meanwhile
+                shown = result
+                shownRadius = radius
+                binding.cropView.swapImage(result)
+            }
+        }
     }
 
     // ── Apply ───────────────────────────────────────────────────────────────────
 
     private fun apply(targetFlag: Int?, analyticsEvent: String, success: Int) {
-        val bitmap = source ?: return
-        if (applying) return
-        val crop = if (mode == Mode.FILL) binding.cropView.visibleCrop() ?: return else null
+        if (source == null || applying) return
         applying = true
         setButtonsEnabled(false)
         binding.progress.isVisible = true
@@ -236,19 +281,35 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         saveMode(chosen)
         Toast.makeText(this, R.string.wallpaper_setting, Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
+            blurJob?.join() // so what is set is what the sliders say
+            val sharp = base
+            val picture = shown
+            val dimmed = dim
+            val blurred = shownRadius > 0
+            val plain = !blurred && dimmed == 0
+            val crop = binding.cropView.visibleCrop()
             val result = withContext(Dispatchers.Default) {
                 runCatching {
-                    when (chosen) {
-                        Mode.FILL -> {
-                            val framed = cropToScreen(bitmap, crop!!, screenW, screenH)
-                            try {
-                                WallpaperApplier.applyFitted(applicationContext, framed, targetFlag)
-                            } finally {
-                                if (framed !== bitmap) framed.recycle()
-                            }
+                    checkNotNull(sharp)
+                    checkNotNull(picture)
+                    if (chosen == Mode.FILL) {
+                        checkNotNull(crop)
+                        val framed = if (plain) cropToScreen(picture, crop, screenW, screenH)
+                            else WallpaperEffects.render(picture, crop, screenW, screenH, dimmed)
+                        try {
+                            WallpaperApplier.applyFitted(applicationContext, framed, targetFlag)
+                        } finally {
+                            if (framed !== picture) framed.recycle()
                         }
-                        Mode.FIT -> applyMode(bitmap, targetFlag, WallpaperApplier.DisplayMode.FIXED)
-                        Mode.SCROLL -> applyMode(bitmap, targetFlag, WallpaperApplier.DisplayMode.SCROLLABLE)
+                    } else {
+                        WallpaperApplier.saveDisplayMode(
+                            applicationContext,
+                            if (chosen == Mode.FIT) WallpaperApplier.DisplayMode.FIXED else WallpaperApplier.DisplayMode.SCROLLABLE
+                        )
+                        val whole = CropMath.Crop(0f, 0f, picture.width.toFloat(), picture.height.toFloat())
+                        val finished = if (plain) sharp
+                            else WallpaperEffects.render(picture, whole, sharp.width, sharp.height, dimmed)
+                        WallpaperApplier.applyFitted(applicationContext, finished, targetFlag)
                     }
                 }
             }
@@ -257,7 +318,8 @@ class WallpaperPreviewActivity : AppCompatActivity() {
             setButtonsEnabled(true)
             if (result.isSuccess) {
                 haptic(success = true)
-                analyticsTracker.logEvent(analyticsEvent, mapOf("item_id" to intent.getStringExtra(EXTRA_KEY), "mode" to chosen.name.lowercase()))
+                analyticsTracker.logEvent(analyticsEvent, mapOf("item_id" to intent.getStringExtra(EXTRA_KEY), "mode" to chosen.name.lowercase(),
+                    "effect" to effectName(blurred, dimmed > 0)))
                 Toast.makeText(this@WallpaperPreviewActivity, success, Toast.LENGTH_SHORT).show()
                 setResult(Activity.RESULT_OK)
                 finish()
@@ -269,9 +331,11 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         }
     }
 
-    private fun applyMode(bitmap: Bitmap, targetFlag: Int?, displayMode: WallpaperApplier.DisplayMode) {
-        WallpaperApplier.saveDisplayMode(applicationContext, displayMode)
-        WallpaperApplier.applyBitmap(applicationContext, bitmap, targetFlag, displayMode)
+    private fun effectName(blurred: Boolean, dimmed: Boolean) = when {
+        blurred && dimmed -> "blur_dim"
+        blurred -> "blur"
+        dimmed -> "dim"
+        else -> "none"
     }
 
     /** The framed part of [bitmap], scaled to exactly the screen's pixels. */
@@ -326,6 +390,8 @@ class WallpaperPreviewActivity : AppCompatActivity() {
         private const val EXTRA_URL = "preview_url"
         private const val EXTRA_KEY = "preview_key"
         private const val STATE_MODE = "preview_mode"
+        private const val STATE_BLUR = "preview_blur"
+        private const val STATE_DIM = "preview_dim"
         private const val PREFS = "wallpaper_preview"
         private const val KEY_MODE = "mode"
 
